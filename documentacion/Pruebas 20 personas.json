@@ -1,0 +1,214 @@
+[
+  {
+    "caso": "Grupal $10000",
+    "ms": 257,
+    "minimo": 58000,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Grupal $80000",
+    "ms": 266,
+    "mejor": {
+      "costo": 58000,
+      "cambios": 2,
+      "preferencias": 0
+    },
+    "diagnostico": "viable",
+    "pareto": 1
+  },
+  {
+    "caso": "Grupal $250000",
+    "ms": 262,
+    "mejor": {
+      "costo": 128000,
+      "cambios": 0,
+      "preferencias": 0
+    },
+    "diagnostico": "viable",
+    "pareto": 2
+  },
+  {
+    "caso": "Gustos iguales $10000",
+    "ms": 350,
+    "minimo": 58000,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Gustos iguales $80000",
+    "ms": 827,
+    "mejor": {
+      "costo": 79000,
+      "cambios": 2,
+      "preferencias": 6
+    },
+    "diagnostico": "viable",
+    "pareto": 7
+  },
+  {
+    "caso": "Gustos iguales $250000",
+    "ms": 1342,
+    "mejor": {
+      "costo": 128000,
+      "cambios": 0,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 21
+  },
+  {
+    "caso": "Dietas mezcladas $10000",
+    "ms": 342,
+    "minimo": 58000,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Dietas mezcladas $80000",
+    "ms": 4587,
+    "mejor": {
+      "costo": 77000,
+      "cambios": 4,
+      "preferencias": 18
+    },
+    "diagnostico": "viable",
+    "pareto": 29
+  },
+  {
+    "caso": "Dietas mezcladas $250000",
+    "ms": 6397,
+    "mejor": {
+      "costo": 179000,
+      "cambios": 3,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 40
+  },
+  {
+    "caso": "Priorizar costo",
+    "ms": 5883,
+    "mejor": {
+      "costo": 58000,
+      "cambios": 2,
+      "preferencias": 5
+    },
+    "diagnostico": "viable",
+    "pareto": 40
+  },
+  {
+    "caso": "Priorizar cambios",
+    "ms": 6040,
+    "mejor": {
+      "costo": 153000,
+      "cambios": 1,
+      "preferencias": 10
+    },
+    "diagnostico": "viable",
+    "pareto": 40
+  },
+  {
+    "caso": "Máximo cero cambios",
+    "ms": 304,
+    "mejor": {
+      "costo": 128000,
+      "cambios": 0,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 1
+  },
+  {
+    "caso": "Dos bloqueos y poca plata",
+    "ms": 254,
+    "minimo": 128000,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Bebida insuficiente fija",
+    "ms": 358,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Veganos sin gluten sin opción",
+    "ms": 294,
+    "diagnostico": "restricciones_obligatorias",
+    "pareto": 0
+  },
+  {
+    "caso": "Preferencias exclusivas",
+    "ms": 394,
+    "mejor": {
+      "costo": 179000,
+      "cambios": 3,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 2
+  },
+  {
+    "caso": "Doce productos",
+    "ms": 5091,
+    "mejor": {
+      "costo": 170800,
+      "cambios": 3,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": null
+  },
+  {
+    "caso": "Presupuesto máximo",
+    "ms": 7649,
+    "mejor": {
+      "costo": 179000,
+      "cambios": 3,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 40
+  },
+  {
+    "caso": "Presupuesto mínimo",
+    "ms": 342,
+    "minimo": 58000,
+    "diagnostico": "conflicto_minimo",
+    "pareto": 0
+  },
+  {
+    "caso": "Veinte perfiles diferentes",
+    "ms": 22768,
+    "mejor": {
+      "costo": 159000,
+      "cambios": 4,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": null
+  },
+  {
+    "caso": "Doce productos sin gustos",
+    "ms": 422,
+    "mejor": {
+      "costo": 186800,
+      "cambios": 0,
+      "preferencias": 0
+    },
+    "diagnostico": "viable",
+    "pareto": 12
+  },
+  {
+    "caso": "Postre obligatorio",
+    "ms": 10740,
+    "mejor": {
+      "costo": 129000,
+      "cambios": 4,
+      "preferencias": 20
+    },
+    "diagnostico": "viable",
+    "pareto": 59
+  }
+]

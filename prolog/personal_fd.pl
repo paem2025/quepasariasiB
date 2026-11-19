@@ -1,0 +1,154 @@
+﻿:- discontiguous recolectar_personal_fd/3.
+:- multifile usa_motor_fd/1.
+usa_motor_fd(P) :- usa_gustos(P),!.
+usa_motor_fd(P) :- length(P.items,N),N>=6.
+:- encoding(utf8).
+:- use_module(library(clpfd)).
+% Compras y reparto comparten un modelo CLP(FD). El precio se expresa en centavos
+% y la cantidad en cuartos de unidad, sin redondeos durante la bÃºsqueda.
+cuartos(Q,U) :- U is round(Q*4).
+original_cuartos(P,Id,U) :- (member(L,P.items),L.producto==Id->cuartos(L.cantidad,U);U=0).
+variable_comida_fd(P,Id,U) :- original_comida(P,Id,Original,_),cuartos(Original,OU),
+ (bloqueada_busqueda(P,Id)->U#=OU
+ ;\+ apto(P.sinGluten,Id)->U#=0
+ ;\+ (member(G,P.invitados),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza)->U#=0
+ ;producto(Id,_,_,_,S,_,_),paso(Id,Paso),findall(X,(between(0,P.personas,K),Q is ceiling(K/(S*Paso)-0.000001)*Paso,cuartos(Q,X)),Xs),sort([OU|Xs],Opciones),list_to_fdset(Opciones,Set),U in_set Set).
+linea_fd(P,L,linea(Var,Opciones)) :- findall(Id-U,(eleccion(P,L,Id,Q,_),cuartos(Q,U),(Id==ninguno;apto(P.sinGluten,Id))),Raw),sort(Raw,Opciones),length(Opciones,N),N>0,Var in 1..N.
+aporte_fd(Id,linea(V,Opciones),A) :- findall(Q,(member(K-U,Opciones),(K==Id->Q=U;Q=0)),Valores),element(V,Valores,A).
+variable_producto_fd(P,Lineas,Id,U) :- producto(Id,_,Cat,_,_,_,_),
+ (Cat==comida,usa_gustos(P)->variable_comida_fd(P,Id,U);maplist(aporte_fd(Id),Lineas,Partes),sum(Partes,#=,U)),
+ (apto(P.sinGluten,Id)->true;U#=0),
+ (bloqueada_busqueda(P,Id)->original_cuartos(P,Id,OU),U#=OU;true).
+capacidad_fd(Id,U,C) :- producto(Id,_,_,_,S,_,_),C #= (U*S)//4.
+coste_fd(Id,U,C) :- producto(Id,_,_,Precio,_,_,_),Factor is Precio*25,C #= U*Factor.
+cambio_fd(P,Id,U,C) :- original_cuartos(P,Id,OU),C in 0..1,C #<==> (U #\= OU).
+cap_categoria_fd(Cat,Ids,Capacidades,C) :- findall(Index,(nth1(Index,Ids,Id),producto(Id,_,Cat,_,_,_,_)),Indices),maplist(cap_indice(Capacidades),Indices,Partes),sum(Partes,#=,C).
+cap_indice(Cs,I,C) :- nth1(I,Cs,C).
+% Intercambiar personas con los mismos gustos y dieta no crea otra compra.
+firma_invitado(G,Firma) :- findall(Id-V,(producto(Id,_,comida,_,_,_,_),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza),Firma).
+excluir_compra_fd(Us,Anterior) :- maplist(distinto_fd,Us,Anterior,Bs),sum(Bs,#>=,1).
+distinto_fd(A,B,D) :- D in 0..1,D #<==> (A #\= B).
+modelo_personal_fd(P,Cs,Excluidas,MaxCambios,MinSatis,modelo(Ids,Us,Vars,Satis,Cambios,Costo,Decision)) :-
+ preparar_busqueda(P,Cs,B),findall(Id,producto(Id,_,_,_,_,_,_),Ids),(usa_gustos(P)->include(no_comida,B.items,NoComida);NoComida=B.items),maplist(linea_fd(B),NoComida,Lineas),
+ maplist(variable_producto_fd(B,Lineas),Ids,Us),maplist(capacidad_fd,Ids,Us,Caps),maplist(coste_fd,Ids,Us,Precios),sum(Precios,#=,Costo),
+ limite_dinero(P,Cs,Limite),Centavos is floor(Limite*100+0.0001),Costo #=< Centavos,
+ forall_categoria_fd([comida,bebida],P,Ids,Caps),cotas_categorias_fd(B,Ids,Precios),
+ (requerida(postre,B)->cap_categoria_fd(postre,Ids,Caps,CP),CP #>= P.personas;true),
+ conservar_extras_fd(P,Cs,Ids,Us),maplist(cambio_fd(P),Ids,Us,Deltas),sum(Deltas,#=,Cambios),Cambios #=< MaxCambios,
+ (memberchk(max_cambios,Cs)->limite_cambios(P,Max),Cambios #=< Max;true),
+ (usa_gustos(P)->grupos_personales_fd(P.invitados,Grupos,Filas,Preferidos),transpose(Filas,Columnas),maplist(suma_columna_fd,Columnas,Asignados),
+ findall(K-Id,comida_id(K,Id),Comidas),maplist(cap_grupo_fd(Ids,Caps),Comidas,Asignados),
+ append(Preferidos,PS),sum(PS,#=,Satis),Satis #>= MinSatis,cota_grupos_fd(Ids,Precios,Asignados,Costo),cota_minima_grupos_fd(P.invitados,Grupos,Ids,Precios,Costo),presencias_fd(P,Ids,Us,Precios,Satis,Costo),hall_reparto_fd(P,Ids,Caps,Satis),append(Filas,Reparto);Grupos=[],Reparto=[],Satis=0),Satis #>= MinSatis,
+ maplist(excluir_compra_fd(Us),Excluidas),lineas_vars(Lineas,LV),append(Us,LV,Compras),Decision=decision(Compras,Reparto),Vars=Grupos.
+lineas_vars([],[]).
+lineas_vars([linea(V,_)|Ls],[V|Vs]) :- lineas_vars(Ls,Vs).
+forall_categoria_fd([],_,_,_).
+forall_categoria_fd([C|Cs],P,Ids,Caps) :- cap_categoria_fd(C,Ids,Caps,N),N #>= P.personas,forall_categoria_fd(Cs,P,Ids,Caps).
+conservar_extras_fd(P,Cs,Ids,Us) :- (memberchk(conservar_opcionales,Cs)->findall(Id,(member(L,P.items),producto(L.producto,_,extra,_,_,_,_),Id=L.producto),Extras),maplist(extra_positivo_fd(Ids,Us),Extras);true).
+extra_positivo_fd(Ids,Us,Id) :- nth1(I,Ids,Id),nth1(I,Us,U),U #> 0.
+% OptimizaciÃ³n propia con pruebas de factibilidad. No usa min/max de labeling:
+% algunas versiones de SWI capturan el timeout y devuelven un incumbente.
+objetivos_fd(ninguno,_,_,_,[]).
+objetivos_fd(satisfaccion,S,C,P,[max(S),min(C),min(P)]).
+objetivos_fd(cambios,S,C,P,[min(C),max(S),min(P)]).
+objetivos_fd(costo,S,C,P,[min(P),max(S),min(C)]).
+probar_cota_fd(Expr,Decision,Modo,Cota,Valor) :- copy_term(Expr-Decision,E-Vs),
+ (Modo==min->E #=< Cota;E #>= Cota),una_solucion_fd(Vs),Valor=E.
+mejor_cota_fd(_,_,_,Lo,Hi,Lo) :- Lo>=Hi,!.
+mejor_cota_fd(E,Vs,min,Lo,Hi,Valor) :- Mid is (Lo+Hi)//2,
+ (probar_cota_fd(E,Vs,min,Mid,V)->mejor_cota_fd(E,Vs,min,Lo,V,Valor);L is Mid+1,mejor_cota_fd(E,Vs,min,L,Hi,Valor)).
+mejor_cota_fd(E,Vs,max,Lo,Hi,Valor) :- Mid is (Lo+Hi+1)//2,
+ (probar_cota_fd(E,Vs,max,Mid,V)->mejor_cota_fd(E,Vs,max,V,Hi,Valor);H is Mid-1,mejor_cota_fd(E,Vs,max,Lo,H,Valor)).
+optimizar_objetivos_fd([],_).
+optimizar_objetivos_fd([Objetivo|Os],Vs) :- Objetivo=..[Modo,E],fd_inf(E,Lo),fd_sup(E,Hi),
+ mejor_cota_fd(E,Vs,Modo,Lo,Hi,Valor),E #= Valor,optimizar_objetivos_fd(Os,Vs).
+:- dynamic cache_personal_fd/2.
+resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :- \+usa_gustos(P),!,resolver_grupal_dp(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan).
+resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
+ findall(c(Id,Nombre,Cat,Precio,S,U,G,D,Paso,A),(producto(Id,Nombre,Cat,Precio,S,U,G),clasificacion(Id,D),paso(Id,Paso),(alcoholico(Id)->A=true;A=false)),Catalogo),
+ copy_term(P-Cs-Modo-Excluidas-MaxCambios-MinSatis-Catalogo,Key),numbervars(Key,0,_),
+ (cache_personal_fd(Key,Resultado)->true;
+  (resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,A)->Resultado=si(A);Resultado=no),assertz(cache_personal_fd(Key,Resultado))),Resultado=si(Plan).
+resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
+ modelo_personal_fd(P,Cs,Excluidas,MaxCambios,MinSatis,modelo(Ids,Us,Vars,Satis,Cambios,Costo,Decision)),
+ objetivos_fd(Modo,Satis,Cambios,Costo,Objetivos),optimizar_objetivos_fd(Objetivos,Decision),una_solucion_fd(Decision),
+ compras_fd(Ids,Us,Items),(usa_gustos(P)->repartir_grupos_fd(P.invitados,Vars,Elecciones),maplist(asignacion,P.invitados,Elecciones,Asig);Asig=[]),cambios_del_plan(P,Items,Cambios,Textos),Precio is Costo/100,
+ Plan=plan{costo:Precio,cambios:Cambios,productos:Items,explicaciones:Textos,asignaciones:Asig,preferenciasCumplidas:Satis}.
+compras_fd([],[],[]).
+compras_fd([Id|Ids],[U|Us],Items) :- (U=:=0->Items=R;Q is U/4,materializar(Id,Q,I,_),Items=[I|R]),compras_fd(Ids,Us,R).
+vector_compra_fd(Ids,A,Us) :- maplist(cantidad_vector_fd(A.productos),Ids,Us).
+cantidad_vector_fd(Items,Id,U) :- cantidad_producto(Id,Items,Q),cuartos(Q,U).
+tres_personales_fd(0,_,_,_,_,[]) :- !.
+tres_personales_fd(N,P,Cs,Modo,Excluidas,Planes) :-
+ (resolver_personal(P,Cs,Modo,Excluidas,40,0,A)->Planes=[A|R],findall(Id,producto(Id,_,_,_,_,_,_),Ids),vector_compra_fd(Ids,A,V),N1 is N-1,tres_personales_fd(N1,P,Cs,Modo,[V|Excluidas],R);Planes=[]).
+% Barrido epsilon exacto: para cada lÃ­mite de cambios, minimizar el costo;
+% despuÃ©s exigir mÃ¡s satisfacciÃ³n que el punto obtenido. Cada punto dominado
+% queda descartado sin enumerar todas las compras ni todos los repartos.
+frontera_satis_fd(P,Cs,Max,Min,Planes) :-
+ (Min=<P.personas,resolver_personal(P,Cs,costo,[],Max,Min,A)->Planes=[A|R],Siguiente is A.preferenciasCumplidas+1,frontera_satis_fd(P,Cs,Max,Siguiente,R);Planes=[]).
+comparacion_muestral_fd(P) :- length(P.items,N),N>=6,!.
+comparacion_muestral_fd(P) :- usa_gustos(P),maplist(firma_invitado,P.invitados,Fs),sort(Fs,Unicas),length(Unicas,N),N>=7.
+recolectar_personal_fd(P,Cs,Planes) :- comparacion_muestral_fd(P),!,modo(P,Modo),tres_personales_fd(3,P,Cs,Modo,[],Top),
+ (Top=[]->Planes=[];representantes_fd(P,Cs,Puntos),append(Top,Puntos,Raw),unir_compras_fd(Raw,Planes)).
+representantes_fd(P,Cs,Puntos) :-
+ findall(A,(member(M,[costo,cambios,satisfaccion]),resolver_personal(P,Cs,M,[],40,0,A)),Extremos),
+ findall(S,(between(0,4,K),S is round(P.personas*K/4)),Ss),sort(Ss,Cuotas),
+ findall(A,(member(S,Cuotas),resolver_personal(P,Cs,costo,[],40,S,A)),Gustos),
+ findall(C,(member(A,Extremos),C=A.cambios),CsEncontrados),min_list(CsEncontrados,Min),max_list(CsEncontrados,Max),findall(C,(between(0,3,K),C is round(Min+(Max-Min)*K/3)),Limites),sort(Limites,Unicos),
+ findall(A,(member(C,Unicos),resolver_personal(P,Cs,costo,[],C,0,A)),Cambios),append([Extremos,Gustos,Cambios],Raw),list_to_set(Raw,Puntos).
+recolectar_personal_fd(P,Cs,Planes) :- modo(P,Modo),tres_personales_fd(3,P,Cs,Modo,[],Top),
+ (Top=[]->Planes=[];frontera_satis_fd(P,Cs,40,0,Libre),findall(C,(member(A,Libre),C=A.cambios),Cambios),max_list(Cambios,Max),Ultimo is Max-1,
+ fronteras_descendentes_fd(P,Cs,Ultimo,Libre,Puntos),append([Top,Libre,Puntos],Raw),unir_compras_fd(Raw,Planes)).
+fronteras_descendentes_fd(_,_,C,_,[]) :- C<0,!.
+fronteras_descendentes_fd(P,Cs,C,Anterior,Planes) :- frontera_reutilizada_fd(P,Cs,C,0,Anterior,Actual),
+ (Actual=[]->Planes=[];Siguiente is C-1,fronteras_descendentes_fd(P,Cs,Siguiente,Actual,Resto),append(Actual,Resto,Planes)).
+frontera_reutilizada_fd(P,Cs,C,Min,Anterior,Planes) :-
+ (Min=<P.personas,(once((member(Conocido,Anterior),Conocido.preferenciasCumplidas>=Min)),Conocido.cambios=<C -> A=Conocido;resolver_personal(P,Cs,costo,[],C,Min,A)) ->
+ Planes=[A|R],S is A.preferenciasCumplidas+1,frontera_reutilizada_fd(P,Cs,C,S,Anterior,R);Planes=[]).
+% Cota vÃ¡lida: el costo comprado cubre el costo proporcional de cada porciÃ³n
+% asignada mÃ¡s todo lo no comestible. Refuerza la propagaciÃ³n del presupuesto.
+
+
+% Agrupar gustos idÃ©nticos conserva exactamente todas las compras posibles y
+% su satisfacciÃ³n; evita explorar permutaciones de los mismos invitados.
+grupos_personales_fd(Gs,Grupos,Filas,Preferidos) :- maplist(firma_invitado,Gs,Firmas),sort(Firmas,Unicas),maplist(grupo_personal_fd(Firmas),Unicas,Grupos,Filas,Preferidos).
+grupo_personal_fd(Firmas,F,grupo(F,Cs),Cs,Ps) :- include(==(F),Firmas,Iguales),length(Iguales,N),findall(Id,comida_id(_,Id),Ids),maplist(celda_grupo_fd(F,N),Ids,Cs,Ps),sum(Cs,#=,N).
+celda_grupo_fd(F,N,Id,C,P) :- (memberchk(Id-V,F)->C in 0..N,(V==prefiere->P=C;P=0);C=0,P=0).
+suma_columna_fd(Cs,N) :- sum(Cs,#=,N).
+cap_grupo_fd(Ids,Caps,_-Id,N) :- nth1(I,Ids,Id),nth1(I,Caps,C),N #=< C.
+cota_grupos_fd(Ids,Precios,Asignados,Costo) :- findall(F,(comida_id(_,Id),producto(Id,_,_,Precio,S,_,_),F is floor(Precio*100/S)),Fs),scalar_product(Fs,Asignados,#=,Comida),findall(I,(nth1(I,Ids,Id),producto(Id,_,Cat,_,_,_,_),Cat\==comida),Indices),maplist(cap_indice(Precios),Indices,Otros),sum(Otros,#=,NoComida),Costo #>= Comida+NoComida.
+repartir_grupos_fd([],_,[]).
+repartir_grupos_fd([G|Gs],Grupos,[K|Ks]) :- firma_invitado(G,F),select(grupo(F,Cs),Grupos,Resto),tomar_porcion_fd(Cs,1,K,Nuevos),repartir_grupos_fd(Gs,[grupo(F,Nuevos)|Resto],Ks).
+tomar_porcion_fd([C|Cs],I,I,[N|Cs]) :- C>0,!,N is C-1.
+tomar_porcion_fd([0|Cs],I,K,[0|Ns]) :- J is I+1,tomar_porcion_fd(Cs,J,K,Ns).
+cota_minima_grupos_fd(Gs,Grupos,Ids,Precios,Costo) :- maplist(firma_invitado,Gs,Firmas),maplist(cota_firma_fd(Firmas),Grupos,Cotas),findall(I,(nth1(I,Ids,Id),producto(Id,_,Cat,_,_,_,_),Cat\==comida),Indices),maplist(cap_indice(Precios),Indices,Otros),append(Cotas,Otros,Partes),sum(Partes,#=<,Costo).
+cota_firma_fd(Firmas,grupo(F,Cs),Cota) :- include(==(F),Firmas,Iguales),length(Iguales,N),findall(C,(member(Id-_,F),producto(Id,_,_,Precio,S,_,_),C is floor(Precio*100/S)),Costes),min_list(Costes,Min),findall(C,(member(Id-prefiere,F),producto(Id,_,_,Precio,S,_,_),C is floor(Precio*100/S)),Fav),
+ (Fav=[]->Cota is N*Min;min_list(Fav,MinFav),findall(I,(comida_id(I,Id),memberchk(Id-prefiere,F)),Indices),maplist(cap_indice(Cs),Indices,PS),sum(PS,#=,Pref),Cota #= N*Min+(MinFav-Min)*Pref).
+
+asignar_gustos_fd(P,Items,Asignaciones,Satis) :- grupos_personales_fd(P.invitados,Grupos,Filas,Preferidos),transpose(Filas,Columnas),maplist(suma_columna_fd,Columnas,Asignados),findall(Id,comida_id(_,Id),Ids),maplist(capacidad_de_fd(Items),Ids,Caps),maplist(cap_asignado_fd,Asignados,Caps),append(Preferidos,Ps),sum(Ps,#=,Satis),append(Filas,Reparto),Decision=decision([],Reparto),optimizar_objetivos_fd([max(Satis)],Decision),una_solucion_fd(Decision),repartir_grupos_fd(P.invitados,Grupos,Vars),maplist(asignacion,P.invitados,Vars,Asignaciones).
+capacidad_de_fd(Items,Id,C) :- capacidad(Id,Items,C).
+cap_asignado_fd(N,C) :- N #=< C.
+
+unir_compras_fd(Raw,Planes) :- findall(A,distinct(Compras,(member(A,Raw),Compras=A.productos)),Planes).
+
+% Con hasta seis comidas hay solo 64 patrones de presencia. Este canal
+% detecta combinaciones incompatibles antes de repartir entre 20 personas.
+presencias_fd(P,Ids,Us,Precios,Satis,Costo) :- findall(Id,comida_id(_,Id),Foods),maplist(presencia_comida_fd(Ids,Us),Foods,Bits),length(Foods,N),Max is (1<<N)-1,
+ findall(Row,(between(1,Max,Mask),mapa_bits_fd(N,Mask,Vector),coste_patron_fd(P.invitados,Foods,Vector,Minimo,Potencial),append(Vector,[Minimo,Potencial],Row)),Rows),
+ append(Bits,[MinCost,Potencial],Tuple),tuples_in([Tuple],Rows),Satis #=< Potencial,
+ findall(I,(nth1(I,Ids,Id),producto(Id,_,Cat,_,_,_,_),Cat\==comida),Indices),maplist(cap_indice(Precios),Indices,Otros),sum(Otros,#=,NoComida),Costo #>= MinCost+NoComida.
+presencia_comida_fd(Ids,Us,Id,B) :- nth1(I,Ids,Id),nth1(I,Us,U),B in 0..1,B #<==> (U #> 0).
+mapa_bits_fd(N,Mask,Bits) :- findall(B,(between(1,N,I),B is (Mask>>(I-1))/\1),Bits).
+coste_patron_fd([],_,_,0,0).
+coste_patron_fd([G|Gs],Ids,Bits,Minimo,Potencial) :- findall(C,(nth1(I,Ids,Id),nth1(I,Bits,1),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza,producto(Id,_,_,Precio,S,_,_),C is floor(Precio*100/S)),Costes),Costes\=[],min_list(Costes,Min),
+ ((nth1(I,Ids,Id),nth1(I,Bits,1),dieta_compatible(G,Id),gusto(G,Id,prefiere))->F=1;F=0),coste_patron_fd(Gs,Ids,Bits,R,RS),Minimo is Min+R,Potencial is F+RS.
+
+una_solucion_fd(decision(Compras,Reparto)) :- once((labeling([ffc,bisect],Compras),once(labeling([ffc,down],Reparto)))).
+hall_reparto_fd(P,Ids,Caps,Satis) :- findall(Id,comida_id(_,Id),Foods),length(Foods,N),Max is (1<<N)-1,numlist(1,Max,Masks),maplist(hall_mascara_fd(P,Foods,Ids,Caps,Satis),Masks).
+hall_mascara_fd(P,Foods,Ids,Caps,Satis,Mask) :- length(Foods,N),mapa_bits_fd(N,Mask,Bits),findall(Id,(nth1(I,Foods,Id),nth1(I,Bits,1)),Dentro),maplist(cap_food_fd(Ids,Caps),Dentro,Cs),
+ include(obligado_mascara_fd(Foods,Mask,acepta),P.invitados,Obligados),length(Obligados,NO),sum(Cs,#>=,NO),
+ include(obligado_mascara_fd(Foods,Mask,prefiere),P.invitados,Pref),length(Pref,NP),sum(Cs,#>=,NP-P.personas+Satis).
+cap_food_fd(Ids,Caps,Id,C) :- nth1(I,Ids,Id),nth1(I,Caps,C).
+obligado_mascara_fd(Foods,Mask,Tipo,G) :- findall(I,(nth1(I,Foods,Id),dieta_compatible(G,Id),gusto(G,Id,V),(Tipo==prefiere->V==prefiere;V\==rechaza)),Permitidos),Permitidos\=[],forall(member(I,Permitidos),(Bit is 1<<(I-1),Mask /\ Bit =\= 0)).
+cotas_categorias_fd(P,Ids,Precios) :- findall(C,requerida(C,P),Categorias),maplist(cota_categoria_fd(P,Ids,Precios),Categorias).
+cota_categoria_fd(P,Ids,Precios,Cat) :- findall(C,(producto(_,_,Cat,Precio,S,_,_),S>0,C is floor(Precio*100/S)),Costes),Costes\=[],min_list(Costes,Min),findall(I,(nth1(I,Ids,Id),producto(Id,_,Cat,_,_,_,_)),Indices),maplist(cap_indice(Precios),Indices,Partes),sum(Partes,#>=,Min*P.personas).

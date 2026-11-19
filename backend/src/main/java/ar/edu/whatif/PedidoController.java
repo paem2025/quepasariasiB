@@ -1,0 +1,70 @@
+package ar.edu.whatif;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+@RestController
+@RequestMapping("/api")
+public class PedidoController {
+ public record Item(String producto,double cantidad,boolean fijo) {}
+ public record Invitado(String nombre,Map<String,String> gustos,String dieta) {}
+ public record Pedido(int personas,int presupuesto,boolean sinGluten,boolean permitirQuitar,List<Item> items,List<Invitado> invitados,String versionCatalogo,String criterio,Integer maxCambios) {}
+ private final ObjectMapper mapper;
+ private final CatalogoService catalogos;
+ public PedidoController(ObjectMapper mapper,CatalogoService catalogos){this.mapper=mapper;this.catalogos=catalogos;}
+ @GetMapping("/salud") public Object salud(){return Map.of("estado","ok");}
+ @GetMapping("/catalogo") public org.springframework.http.ResponseEntity<?> catalogo(){var lista=catalogos.leer();return org.springframework.http.ResponseEntity.ok().header("X-Catalogo-Version",catalogos.version(lista)).body(lista);}
+ public record CatalogoEdicion(List<CatalogoService.Producto> productos,String version) {}
+ @PutMapping("/catalogo") public org.springframework.http.ResponseEntity<?> guardar(@RequestBody CatalogoEdicion e){var lista=catalogos.guardar(e.productos(),e.version());return org.springframework.http.ResponseEntity.ok().header("X-Catalogo-Version",catalogos.version(lista)).body(lista);}
+ @PostMapping("/pedidos/evaluar") public JsonNode evaluar(@RequestBody Pedido p){
+  if(p.personas()<1||p.personas()>20||p.presupuesto()<1||p.presupuesto()>1000000||p.items()==null||p.items().isEmpty()||p.items().size()>12)
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ingresá 1 a 20 personas, presupuesto entre 1 y 1000000 y al menos un producto.");
+  if(p.criterio()!=null&&!Set.of("satisfaccion","cambios","costo").contains(p.criterio()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Criterio de comparación inválido.");
+  if(p.maxCambios()!=null&&(p.maxCambios()<0||p.maxCambios()>40))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"El máximo de cambios debe estar entre 0 y 40.");
+  var catalogo=catalogos.leer();
+  if(p.versionCatalogo()!=null&&!p.versionCatalogo().equals(catalogos.version(catalogo)))throw new ResponseStatusException(HttpStatus.CONFLICT,"Los precios cambiaron. Volvé a cargar la juntada.");
+  Set<String> ids=new HashSet<>();Set<String> comidas=new HashSet<>();for(var producto:catalogo){ids.add(producto.id());if(producto.categoria().equals("comida"))comidas.add(producto.id());}
+  Set<String> vistos=new HashSet<>();
+  for(Item i:p.items())if(i==null||i.producto()==null||!ids.contains(i.producto())||!Double.isFinite(i.cantidad())||i.cantidad()<=0||i.cantidad()>30||!vistos.add(i.producto()))
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Productos válidos, sin repetir, con cantidades entre 1 y 30.");
+  for(Item i:p.items()){
+   var producto=catalogo.stream().filter(c->c.id().equals(i.producto())).findFirst().orElseThrow();
+   double unidades=i.cantidad()/producto.paso();
+   if(Math.abs(unidades-Math.rint(unidades))>0.000001)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"La cantidad debe respetar el incremento de compra del producto.");
+  }
+  if(p.invitados()!=null&&!p.invitados().isEmpty()){
+   if(p.invitados().size()!=p.personas())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Debe haber un perfil por invitado.");
+   Set<String> gustos=Set.of("prefiere","acepta","rechaza");
+   for(Invitado g:p.invitados()){
+    if(g==null||(g.dieta()!=null&&!Set.of("sin_restriccion","vegetariano","vegano").contains(g.dieta()))||g.nombre()==null||g.nombre().isBlank()||g.nombre().length()>60||g.gustos()==null||!g.gustos().keySet().equals(comidas)||g.gustos().values().stream().anyMatch(v->v==null||!gustos.contains(v))||g.gustos().values().stream().allMatch("rechaza"::equals))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cargá un nombre y una preferencia válida para cada comida; aceptá al menos una.");
+   }
+  }
+  var entrada=mapper.valueToTree(p);((com.fasterxml.jackson.databind.node.ObjectNode)entrada).set("catalogo",mapper.valueToTree(catalogo));
+  return ejecutar("evaluar",entrada);
+ }
+ private synchronized JsonNode ejecutar(String modo,Object pedido){
+  Process process=null;Path output=null;Path error=null;
+  try{
+   String executable=System.getenv().getOrDefault("PROLOG_EXECUTABLE","swipl");
+   String script=System.getenv().getOrDefault("PROLOG_SCRIPT","../prolog/principal.pl");
+   output=Files.createTempFile("whatif-",".json");error=Files.createTempFile("whatif-",".log");
+   process=new ProcessBuilder(executable,"-q","-s",Path.of(script).toAbsolutePath().toString(),"--",modo)
+    .redirectOutput(output.toFile()).redirectError(error.toFile()).start();
+   try(var stdin=process.getOutputStream()){if(pedido!=null)stdin.write(mapper.writeValueAsBytes(pedido));}
+   if(!process.waitFor(50,TimeUnit.SECONDS))throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"La búsqueda superó el tiempo disponible. Probá con menos productos.");
+   if(process.exitValue()!=0){
+    String detalle=Files.readString(error,StandardCharsets.UTF_8);
+    if(detalle.contains("Time limit"))throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"La búsqueda superó el tiempo disponible. Probá con menos productos.");
+    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico no pudo evaluar el pedido.");
+   }
+   return mapper.readTree(Files.readString(output,StandardCharsets.UTF_8));
+  }catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Revisá SWI-Prolog y PROLOG_EXECUTABLE.",e);}
+  catch(InterruptedException e){Thread.currentThread().interrupt();throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Consulta interrumpida.",e);}
+  finally{if(process!=null&&process.isAlive())process.destroyForcibly();for(Path p:Arrays.asList(output,error))if(p!=null)try{Files.deleteIfExists(p);}catch(java.io.IOException ignored){}}
+ }
+}

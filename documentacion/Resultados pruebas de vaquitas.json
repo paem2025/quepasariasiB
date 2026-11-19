@@ -1,0 +1,759 @@
+[
+  {
+    "caso": "Grupo",
+    "presupuesto": 10000,
+    "mejor": null,
+    "minimo": 18200,
+    "diagnostico": {
+      "condiciones": [
+        {
+          "descripcion": "Presupuesto máximo de $10000.00.",
+          "id": "presupuesto",
+          "tipo": "presupuesto"
+        }
+      ],
+      "estado": "conflicto_minimo",
+      "mensaje": "Estas condiciones juntas impiden un acuerdo. Al retirar cualquiera de ellas, manteniendo solo las demás de este conjunto y las restricciones obligatorias, aparece una solución. Puede haber otros conflictos.",
+      "minimoPorInclusion": true,
+      "testigos": [
+        {
+          "plan": {
+            "asignaciones": [],
+            "cambios": 0,
+            "costo": 39200,
+            "explicaciones": [],
+            "preferenciasCumplidas": 0,
+            "productos": [
+              {
+                "cantidad": 2,
+                "categoria": "bebida",
+                "nombre": "Agua",
+                "porciones": 8,
+                "producto": "agua",
+                "subtotal": 3200,
+                "unidad": "botella de 2 L"
+              },
+              {
+                "cantidad": 3,
+                "categoria": "comida",
+                "nombre": "Asado",
+                "porciones": 6,
+                "producto": "asado",
+                "subtotal": 36000,
+                "unidad": "kg"
+              }
+            ]
+          },
+          "sin": "presupuesto"
+        }
+      ]
+    },
+    "problemas": [
+      "El plan supera la vaquita en $29200.00."
+    ],
+    "reparaciones": [],
+    "ms": 258
+  },
+  {
+    "caso": "Grupo",
+    "presupuesto": 25000,
+    "mejor": {
+      "asignaciones": [],
+      "cambios": 2,
+      "costo": 18200,
+      "explicaciones": [
+        "Asado: de 3 a 0 kg.",
+        "Chorizos: de 0 a 1.5 kg."
+      ],
+      "preferenciasCumplidas": 0,
+      "productos": [
+        {
+          "cantidad": 2,
+          "categoria": "bebida",
+          "nombre": "Agua",
+          "porciones": 8,
+          "producto": "agua",
+          "subtotal": 3200,
+          "unidad": "botella de 2 L"
+        },
+        {
+          "cantidad": 1.5,
+          "categoria": "comida",
+          "nombre": "Chorizos",
+          "porciones": 6,
+          "producto": "choripan",
+          "subtotal": 15000,
+          "unidad": "kg"
+        }
+      ]
+    },
+    "diagnostico": {
+      "condiciones": [],
+      "estado": "viable",
+      "mensaje": "Hay acuerdos viables con las condiciones vigentes.",
+      "minimoPorInclusion": false,
+      "testigos": []
+    },
+    "problemas": [
+      "El plan supera la vaquita en $14200.00."
+    ],
+    "reparaciones": [],
+    "ms": 247
+  },
+  {
+    "caso": "Grupo",
+    "presupuesto": 50000,
+    "mejor": {
+      "asignaciones": [],
+      "cambios": 0,
+      "costo": 39200,
+      "explicaciones": [],
+      "preferenciasCumplidas": 0,
+      "productos": [
+        {
+          "cantidad": 2,
+          "categoria": "bebida",
+          "nombre": "Agua",
+          "porciones": 8,
+          "producto": "agua",
+          "subtotal": 3200,
+          "unidad": "botella de 2 L"
+        },
+        {
+          "cantidad": 3,
+          "categoria": "comida",
+          "nombre": "Asado",
+          "porciones": 6,
+          "producto": "asado",
+          "subtotal": 36000,
+          "unidad": "kg"
+        }
+      ]
+    },
+    "diagnostico": {
+      "condiciones": [],
+      "estado": "viable",
+      "mensaje": "Hay acuerdos viables con las condiciones vigentes.",
+      "minimoPorInclusion": false,
+      "testigos": []
+    },
+    "problemas": [],
+    "reparaciones": [],
+    "ms": 221
+  },
+  {
+    "caso": "Dietas y gustos",
+    "presupuesto": 10000,
+    "mejor": null,
+    "minimo": 18200,
+    "diagnostico": {
+      "condiciones": [
+        {
+          "descripcion": "Presupuesto máximo de $10000.00.",
+          "id": "presupuesto",
+          "tipo": "presupuesto"
+        }
+      ],
+      "estado": "conflicto_minimo",
+      "mensaje": "Estas condiciones juntas impiden un acuerdo. Al retirar cualquiera de ellas, manteniendo solo las demás de este conjunto y las restricciones obligatorias, aparece una solución. Puede haber otros conflictos.",
+      "minimoPorInclusion": true,
+      "testigos": [
+        {
+          "plan": {
+            "asignaciones": [
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "sin_restriccion",
+                "nombre": "Juan",
+                "preferencia": "acepta",
+                "producto": "hamburguesa_vegetal"
+              },
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "sin_restriccion",
+                "nombre": "Pedro",
+                "preferencia": "acepta",
+                "producto": "hamburguesa_vegetal"
+              },
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "sin_restriccion",
+                "nombre": "Ana",
+                "preferencia": "acepta",
+                "producto": "hamburguesa_vegetal"
+              },
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "sin_restriccion",
+                "nombre": "Lucas",
+                "preferencia": "acepta",
+                "producto": "hamburguesa_vegetal"
+              },
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "vegetariano",
+                "nombre": "Cami",
+                "preferencia": "acepta",
+                "producto": "hamburguesa_vegetal"
+              },
+              {
+                "comida": "Hamburguesas vegetales",
+                "dieta": "vegano",
+                "nombre": "Beto",
+                "preferencia": "prefiere",
+                "producto": "hamburguesa_vegetal"
+              }
+            ],
+            "cambios": 2,
+            "costo": 18200,
+            "explicaciones": [
+              "Asado: de 3 a 0 kg.",
+              "Hamburguesas vegetales: de 0 a 3 pack de 4."
+            ],
+            "preferenciasCumplidas": 1,
+            "productos": [
+              {
+                "cantidad": 2,
+                "categoria": "bebida",
+                "nombre": "Agua",
+                "porciones": 8,
+                "producto": "agua",
+                "subtotal": 3200,
+                "unidad": "botella de 2 L"
+              },
+              {
+                "cantidad": 3,
+                "categoria": "comida",
+                "nombre": "Hamburguesas vegetales",
+                "porciones": 6,
+                "producto": "hamburguesa_vegetal",
+                "subtotal": 15000,
+                "unidad": "pack de 4"
+              }
+            ]
+          },
+          "sin": "presupuesto"
+        }
+      ]
+    },
+    "problemas": [
+      "El plan supera la vaquita en $29200.00.",
+      "La comida del plan original no permite asignar una porción aceptada a cada invitado.",
+      "Cami: el plan original no tiene una comida aceptada compatible con su condición vegetariano.",
+      "Beto: el plan original no tiene una comida aceptada compatible con su condición vegano."
+    ],
+    "reparaciones": [],
+    "ms": 10730
+  },
+  {
+    "caso": "Dietas y gustos",
+    "presupuesto": 25000,
+    "mejor": {
+      "asignaciones": [
+        {
+          "comida": "Asado",
+          "dieta": "sin_restriccion",
+          "nombre": "Juan",
+          "preferencia": "prefiere",
+          "producto": "asado"
+        },
+        {
+          "comida": "Pollo",
+          "dieta": "sin_restriccion",
+          "nombre": "Pedro",
+          "preferencia": "acepta",
+          "producto": "pollo"
+        },
+        {
+          "comida": "Pollo",
+          "dieta": "sin_restriccion",
+          "nombre": "Ana",
+          "preferencia": "prefiere",
+          "producto": "pollo"
+        },
+        {
+          "comida": "Pollo",
+          "dieta": "sin_restriccion",
+          "nombre": "Lucas",
+          "preferencia": "prefiere",
+          "producto": "pollo"
+        },
+        {
+          "comida": "Hamburguesas vegetales",
+          "dieta": "vegetariano",
+          "nombre": "Cami",
+          "preferencia": "acepta",
+          "producto": "hamburguesa_vegetal"
+        },
+        {
+          "comida": "Hamburguesas vegetales",
+          "dieta": "vegano",
+          "nombre": "Beto",
+          "preferencia": "prefiere",
+          "producto": "hamburguesa_vegetal"
+        }
+      ],
+      "cambios": 3,
+      "costo": 23200,
+      "explicaciones": [
+        "Asado: de 3 a 0.5 kg.",
+        "Hamburguesas vegetales: de 0 a 1 pack de 4.",
+        "Pollo: de 0 a 1.5 kg."
+      ],
+      "preferenciasCumplidas": 4,
+      "productos": [
+        {
+          "cantidad": 2,
+          "categoria": "bebida",
+          "nombre": "Agua",
+          "porciones": 8,
+          "producto": "agua",
+          "subtotal": 3200,
+          "unidad": "botella de 2 L"
+        },
+        {
+          "cantidad": 0.5,
+          "categoria": "comida",
+          "nombre": "Asado",
+          "porciones": 1,
+          "producto": "asado",
+          "subtotal": 6000,
+          "unidad": "kg"
+        },
+        {
+          "cantidad": 1,
+          "categoria": "comida",
+          "nombre": "Hamburguesas vegetales",
+          "porciones": 2,
+          "producto": "hamburguesa_vegetal",
+          "subtotal": 5000,
+          "unidad": "pack de 4"
+        },
+        {
+          "cantidad": 1.5,
+          "categoria": "comida",
+          "nombre": "Pollo",
+          "porciones": 3,
+          "producto": "pollo",
+          "subtotal": 9000,
+          "unidad": "kg"
+        }
+      ]
+    },
+    "diagnostico": {
+      "condiciones": [],
+      "estado": "viable",
+      "mensaje": "Hay acuerdos viables con las condiciones vigentes.",
+      "minimoPorInclusion": false,
+      "testigos": []
+    },
+    "problemas": [
+      "El plan supera la vaquita en $14200.00.",
+      "La comida del plan original no permite asignar una porción aceptada a cada invitado.",
+      "Cami: el plan original no tiene una comida aceptada compatible con su condición vegetariano.",
+      "Beto: el plan original no tiene una comida aceptada compatible con su condición vegano."
+    ],
+    "reparaciones": [],
+    "ms": 1765
+  },
+  {
+    "caso": "Dietas y gustos",
+    "presupuesto": 50000,
+    "mejor": {
+      "asignaciones": [
+        {
+          "comida": "Asado",
+          "dieta": "sin_restriccion",
+          "nombre": "Juan",
+          "preferencia": "prefiere",
+          "producto": "asado"
+        },
+        {
+          "comida": "Asado",
+          "dieta": "sin_restriccion",
+          "nombre": "Pedro",
+          "preferencia": "prefiere",
+          "producto": "asado"
+        },
+        {
+          "comida": "Pollo",
+          "dieta": "sin_restriccion",
+          "nombre": "Ana",
+          "preferencia": "prefiere",
+          "producto": "pollo"
+        },
+        {
+          "comida": "Pollo",
+          "dieta": "sin_restriccion",
+          "nombre": "Lucas",
+          "preferencia": "prefiere",
+          "producto": "pollo"
+        },
+        {
+          "comida": "Provoleta",
+          "dieta": "vegetariano",
+          "nombre": "Cami",
+          "preferencia": "prefiere",
+          "producto": "provoleta"
+        },
+        {
+          "comida": "Hamburguesas vegetales",
+          "dieta": "vegano",
+          "nombre": "Beto",
+          "preferencia": "prefiere",
+          "producto": "hamburguesa_vegetal"
+        }
+      ],
+      "cambios": 4,
+      "costo": 33200,
+      "explicaciones": [
+        "Asado: de 3 a 1 kg.",
+        "Hamburguesas vegetales: de 0 a 1 pack de 4.",
+        "Pollo: de 0 a 1 kg.",
+        "Provoleta: de 0 a 1 pack de 2."
+      ],
+      "preferenciasCumplidas": 6,
+      "productos": [
+        {
+          "cantidad": 2,
+          "categoria": "bebida",
+          "nombre": "Agua",
+          "porciones": 8,
+          "producto": "agua",
+          "subtotal": 3200,
+          "unidad": "botella de 2 L"
+        },
+        {
+          "cantidad": 1,
+          "categoria": "comida",
+          "nombre": "Asado",
+          "porciones": 2,
+          "producto": "asado",
+          "subtotal": 12000,
+          "unidad": "kg"
+        },
+        {
+          "cantidad": 1,
+          "categoria": "comida",
+          "nombre": "Hamburguesas vegetales",
+          "porciones": 2,
+          "producto": "hamburguesa_vegetal",
+          "subtotal": 5000,
+          "unidad": "pack de 4"
+        },
+        {
+          "cantidad": 1,
+          "categoria": "comida",
+          "nombre": "Pollo",
+          "porciones": 2,
+          "producto": "pollo",
+          "subtotal": 6000,
+          "unidad": "kg"
+        },
+        {
+          "cantidad": 1,
+          "categoria": "comida",
+          "nombre": "Provoleta",
+          "porciones": 2,
+          "producto": "provoleta",
+          "subtotal": 7000,
+          "unidad": "pack de 2"
+        }
+      ]
+    },
+    "diagnostico": {
+      "condiciones": [],
+      "estado": "viable",
+      "mensaje": "Hay acuerdos viables con las condiciones vigentes.",
+      "minimoPorInclusion": false,
+      "testigos": []
+    },
+    "problemas": [
+      "La comida del plan original no permite asignar una porción aceptada a cada invitado.",
+      "Cami: el plan original no tiene una comida aceptada compatible con su condición vegetariano.",
+      "Beto: el plan original no tiene una comida aceptada compatible con su condición vegano."
+    ],
+    "reparaciones": [],
+    "ms": 12273
+  },
+  {
+    "caso": "Mucho dinero, prioridad costo",
+    "presupuesto": 50000,
+    "mejor": {
+      "asignaciones": [],
+      "cambios": 2,
+      "costo": 18200,
+      "explicaciones": [
+        "Asado: de 3 a 0 kg.",
+        "Chorizos: de 0 a 1.5 kg."
+      ],
+      "preferenciasCumplidas": 0,
+      "productos": [
+        {
+          "cantidad": 2,
+          "categoria": "bebida",
+          "nombre": "Agua",
+          "porciones": 8,
+          "producto": "agua",
+          "subtotal": 3200,
+          "unidad": "botella de 2 L"
+        },
+        {
+          "cantidad": 1.5,
+          "categoria": "comida",
+          "nombre": "Chorizos",
+          "porciones": 6,
+          "producto": "choripan",
+          "subtotal": 15000,
+          "unidad": "kg"
+        }
+      ]
+    },
+    "diagnostico": {
+      "condiciones": [],
+      "estado": "viable",
+      "mensaje": "Hay acuerdos viables con las condiciones vigentes.",
+      "minimoPorInclusion": false,
+      "testigos": []
+    },
+    "problemas": [],
+    "reparaciones": [],
+    "ms": 235
+  },
+  {
+    "caso": "Productos fijos, poco dinero",
+    "presupuesto": 25000,
+    "mejor": null,
+    "minimo": 39200,
+    "diagnostico": {
+      "condiciones": [
+        {
+          "descripcion": "Presupuesto máximo de $25000.00.",
+          "id": "presupuesto",
+          "tipo": "presupuesto"
+        },
+        {
+          "descripcion": "Conservar Asado y su cantidad original.",
+          "id": "fijo:asado",
+          "producto": "asado",
+          "tipo": "fijo"
+        }
+      ],
+      "estado": "conflicto_minimo",
+      "mensaje": "Estas condiciones juntas impiden un acuerdo. Al retirar cualquiera de ellas, manteniendo solo las demás de este conjunto y las restricciones obligatorias, aparece una solución. Puede haber otros conflictos.",
+      "minimoPorInclusion": true,
+      "testigos": [
+        {
+          "plan": {
+            "asignaciones": [],
+            "cambios": 0,
+            "costo": 39200,
+            "explicaciones": [],
+            "preferenciasCumplidas": 0,
+            "productos": [
+              {
+                "cantidad": 2,
+                "categoria": "bebida",
+                "nombre": "Agua",
+                "porciones": 8,
+                "producto": "agua",
+                "subtotal": 3200,
+                "unidad": "botella de 2 L"
+              },
+              {
+                "cantidad": 3,
+                "categoria": "comida",
+                "nombre": "Asado",
+                "porciones": 6,
+                "producto": "asado",
+                "subtotal": 36000,
+                "unidad": "kg"
+              }
+            ]
+          },
+          "sin": "presupuesto"
+        },
+        {
+          "plan": {
+            "asignaciones": [],
+            "cambios": 2,
+            "costo": 21200,
+            "explicaciones": [
+              "Asado: de 3 a 0 kg.",
+              "Pollo: de 0 a 3 kg."
+            ],
+            "preferenciasCumplidas": 0,
+            "productos": [
+              {
+                "cantidad": 2,
+                "categoria": "bebida",
+                "nombre": "Agua",
+                "porciones": 8,
+                "producto": "agua",
+                "subtotal": 3200,
+                "unidad": "botella de 2 L"
+              },
+              {
+                "cantidad": 3,
+                "categoria": "comida",
+                "nombre": "Pollo",
+                "porciones": 6,
+                "producto": "pollo",
+                "subtotal": 18000,
+                "unidad": "kg"
+              }
+            ]
+          },
+          "sin": "fijo:asado"
+        }
+      ]
+    },
+    "problemas": [
+      "El plan supera la vaquita en $14200.00."
+    ],
+    "reparaciones": [
+      {
+        "cantidadCondiciones": 1,
+        "condiciones": [
+          {
+            "descripcion": "Conservar Asado y su cantidad original.",
+            "id": "fijo:asado",
+            "producto": "asado",
+            "tipo": "fijo"
+          }
+        ],
+        "minimoNumeroCondiciones": true,
+        "plan": {
+          "asignaciones": [],
+          "cambios": 2,
+          "costo": 21200,
+          "explicaciones": [
+            "Asado: de 3 a 0 kg.",
+            "Pollo: de 0 a 3 kg."
+          ],
+          "preferenciasCumplidas": 0,
+          "productos": [
+            {
+              "cantidad": 2,
+              "categoria": "bebida",
+              "nombre": "Agua",
+              "porciones": 8,
+              "producto": "agua",
+              "subtotal": 3200,
+              "unidad": "botella de 2 L"
+            },
+            {
+              "cantidad": 3,
+              "categoria": "comida",
+              "nombre": "Pollo",
+              "porciones": 6,
+              "producto": "pollo",
+              "subtotal": 18000,
+              "unidad": "kg"
+            }
+          ]
+        }
+      }
+    ],
+    "ms": 236
+  },
+  {
+    "caso": "Bebida fija insuficiente, mucho dinero",
+    "presupuesto": 100000,
+    "mejor": null,
+    "diagnostico": {
+      "condiciones": [
+        {
+          "descripcion": "Conservar Agua y su cantidad original.",
+          "id": "fijo:agua",
+          "producto": "agua",
+          "tipo": "fijo"
+        }
+      ],
+      "estado": "conflicto_minimo",
+      "mensaje": "Estas condiciones juntas impiden un acuerdo. Al retirar cualquiera de ellas, manteniendo solo las demás de este conjunto y las restricciones obligatorias, aparece una solución. Puede haber otros conflictos.",
+      "minimoPorInclusion": true,
+      "testigos": [
+        {
+          "plan": {
+            "asignaciones": [],
+            "cambios": 1,
+            "costo": 39200,
+            "explicaciones": [
+              "Agua: de 1 a 2 botella de 2 L."
+            ],
+            "preferenciasCumplidas": 0,
+            "productos": [
+              {
+                "cantidad": 2,
+                "categoria": "bebida",
+                "nombre": "Agua",
+                "porciones": 8,
+                "producto": "agua",
+                "subtotal": 3200,
+                "unidad": "botella de 2 L"
+              },
+              {
+                "cantidad": 3,
+                "categoria": "comida",
+                "nombre": "Asado",
+                "porciones": 6,
+                "producto": "asado",
+                "subtotal": 36000,
+                "unidad": "kg"
+              }
+            ]
+          },
+          "sin": "fijo:agua"
+        }
+      ]
+    },
+    "problemas": [
+      "Faltan 2 porciones de bebida según el modelo del catálogo."
+    ],
+    "reparaciones": [
+      {
+        "cantidadCondiciones": 1,
+        "condiciones": [
+          {
+            "descripcion": "Conservar Agua y su cantidad original.",
+            "id": "fijo:agua",
+            "producto": "agua",
+            "tipo": "fijo"
+          }
+        ],
+        "minimoNumeroCondiciones": true,
+        "plan": {
+          "asignaciones": [],
+          "cambios": 1,
+          "costo": 39200,
+          "explicaciones": [
+            "Agua: de 1 a 2 botella de 2 L."
+          ],
+          "preferenciasCumplidas": 0,
+          "productos": [
+            {
+              "cantidad": 2,
+              "categoria": "bebida",
+              "nombre": "Agua",
+              "porciones": 8,
+              "producto": "agua",
+              "subtotal": 3200,
+              "unidad": "botella de 2 L"
+            },
+            {
+              "cantidad": 3,
+              "categoria": "comida",
+              "nombre": "Asado",
+              "porciones": 6,
+              "producto": "asado",
+              "subtotal": 36000,
+              "unidad": "kg"
+            }
+          ]
+        }
+      }
+    ],
+    "ms": 218
+  }
+]
