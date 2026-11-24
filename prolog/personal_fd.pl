@@ -49,10 +49,12 @@ extra_positivo_fd(Ids,Us,Id) :- nth1(I,Ids,Id),nth1(I,Us,U),U #> 0.
 % OptimizaciÃ³n propia con pruebas de factibilidad. No usa min/max de labeling:
 % algunas versiones de SWI capturan el timeout y devuelven un incumbente.
 objetivos_fd(ninguno,_,_,_,[]).
-objetivos_fd(satisfaccion,S,C,P,[max(S),min(C),min(P)]).
-objetivos_fd(cambios,S,C,P,[min(C),max(S),min(P)]).
-objetivos_fd(costo,S,C,P,[min(P),max(S),min(C)]).
-probar_cota_fd(Expr,Decision,Modo,Cota,Valor) :- copy_term(Expr-Decision,E-Vs),
+objetivos_fd(satisfaccion,S,C,P,[max(S)-'primeras preferencias',min(C)-'productos cambiados',min(P)-'costo en centavos']).
+objetivos_fd(cambios,S,C,P,[min(C)-'productos cambiados',max(S)-'primeras preferencias',min(P)-'costo en centavos']).
+objetivos_fd(costo,S,C,P,[min(P)-'costo en centavos',max(S)-'primeras preferencias',min(C)-'productos cambiados']).
+probar_cota_fd(Expr,Decision,Modo,Cota,Valor) :- traza_contar(cotas_fd),nb_getval(traza_objetivo,Nombre),(Modo==min->Op='≤';Op='≥'),
+ format(string(T),'labeling: ¿hay solución con ~w ~w ~w?',[Nombre,Op,Cota]),traza_prueba('probar_cota_fd/5',T,probar_cota_fd_(Expr,Decision,Modo,Cota,Valor)).
+probar_cota_fd_(Expr,Decision,Modo,Cota,Valor) :- copy_term(Expr-Decision,E-Vs),
  (Modo==min->E #=< Cota;E #>= Cota),una_solucion_fd(Vs),Valor=E.
 mejor_cota_fd(_,_,_,Lo,Hi,Lo) :- Lo>=Hi,!.
 mejor_cota_fd(E,Vs,min,Lo,Hi,Valor) :- Mid is (Lo+Hi)//2,
@@ -60,8 +62,9 @@ mejor_cota_fd(E,Vs,min,Lo,Hi,Valor) :- Mid is (Lo+Hi)//2,
 mejor_cota_fd(E,Vs,max,Lo,Hi,Valor) :- Mid is (Lo+Hi+1)//2,
  (probar_cota_fd(E,Vs,max,Mid,V)->mejor_cota_fd(E,Vs,max,V,Hi,Valor);H is Mid-1,mejor_cota_fd(E,Vs,max,Lo,H,Valor)).
 optimizar_objetivos_fd([],_).
-optimizar_objetivos_fd([Objetivo|Os],Vs) :- Objetivo=..[Modo,E],fd_inf(E,Lo),fd_sup(E,Hi),
- mejor_cota_fd(E,Vs,Modo,Lo,Hi,Valor),E #= Valor,optimizar_objetivos_fd(Os,Vs).
+optimizar_objetivos_fd([Objetivo-Nombre|Os],Vs) :- Objetivo=..[Modo,E],fd_inf(E,Lo),fd_sup(E,Hi),nb_setval(traza_objetivo,Nombre),
+ format(string(T),'Optimizar ~w(~w): dominio inicial ~w..~w, búsqueda binaria sobre la cota.',[Modo,Nombre,Lo,Hi]),traza_info('optimizar_objetivos_fd/2',T),
+ mejor_cota_fd(E,Vs,Modo,Lo,Hi,Valor),E #= Valor,format(string(T2),'Óptimo de ~w fijado en ~w y se agrega como restricción.',[Nombre,Valor]),traza_info('optimizar_objetivos_fd/2',T2),optimizar_objetivos_fd(Os,Vs).
 :- dynamic cache_personal_fd/2.
 resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :- \+usa_gustos(P),!,resolver_grupal_dp(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan).
 resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
@@ -69,7 +72,9 @@ resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
  copy_term(P-Cs-Modo-Excluidas-MaxCambios-MinSatis-Catalogo,Key),numbervars(Key,0,_),
  (cache_personal_fd(Key,Resultado)->true;
   (resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,A)->Resultado=si(A);Resultado=no),assertz(cache_personal_fd(Key,Resultado))),Resultado=si(Plan).
-resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
+resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :- format(string(T),'Modelo CLP(FD): plantear variables y restricciones con ~w, criterio ~w',[Cs,Modo]),
+ traza_fase('resolver_personal_fd/7',T,resolver_personal_fd_(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan)).
+resolver_personal_fd_(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
  modelo_personal_fd(P,Cs,Excluidas,MaxCambios,MinSatis,modelo(Ids,Us,Vars,Satis,Cambios,Costo,Decision)),
  objetivos_fd(Modo,Satis,Cambios,Costo,Objetivos),optimizar_objetivos_fd(Objetivos,Decision),una_solucion_fd(Decision),
  compras_fd(Ids,Us,Items),(usa_gustos(P)->repartir_grupos_fd(P.invitados,Vars,Elecciones),maplist(asignacion,P.invitados,Elecciones,Asig);Asig=[]),cambios_del_plan(P,Items,Cambios,Textos),Precio is Costo/100,
@@ -125,7 +130,7 @@ cota_minima_grupos_fd(Gs,Grupos,Ids,Precios,Costo) :- maplist(firma_invitado,Gs,
 cota_firma_fd(Firmas,grupo(F,Cs),Cota) :- include(==(F),Firmas,Iguales),length(Iguales,N),findall(C,(member(Id-_,F),producto(Id,_,_,Precio,S,_,_),C is floor(Precio*100/S)),Costes),min_list(Costes,Min),findall(C,(member(Id-prefiere,F),producto(Id,_,_,Precio,S,_,_),C is floor(Precio*100/S)),Fav),
  (Fav=[]->Cota is N*Min;min_list(Fav,MinFav),findall(I,(comida_id(I,Id),memberchk(Id-prefiere,F)),Indices),maplist(cap_indice(Cs),Indices,PS),sum(PS,#=,Pref),Cota #= N*Min+(MinFav-Min)*Pref).
 
-asignar_gustos_fd(P,Items,Asignaciones,Satis) :- grupos_personales_fd(P.invitados,Grupos,Filas,Preferidos),transpose(Filas,Columnas),maplist(suma_columna_fd,Columnas,Asignados),findall(Id,comida_id(_,Id),Ids),maplist(capacidad_de_fd(Items),Ids,Caps),maplist(cap_asignado_fd,Asignados,Caps),append(Preferidos,Ps),sum(Ps,#=,Satis),append(Filas,Reparto),Decision=decision([],Reparto),optimizar_objetivos_fd([max(Satis)],Decision),una_solucion_fd(Decision),repartir_grupos_fd(P.invitados,Grupos,Vars),maplist(asignacion,P.invitados,Vars,Asignaciones).
+asignar_gustos_fd(P,Items,Asignaciones,Satis) :- grupos_personales_fd(P.invitados,Grupos,Filas,Preferidos),transpose(Filas,Columnas),maplist(suma_columna_fd,Columnas,Asignados),findall(Id,comida_id(_,Id),Ids),maplist(capacidad_de_fd(Items),Ids,Caps),maplist(cap_asignado_fd,Asignados,Caps),append(Preferidos,Ps),sum(Ps,#=,Satis),append(Filas,Reparto),Decision=decision([],Reparto),optimizar_objetivos_fd([max(Satis)-'primeras preferencias en el reparto'],Decision),una_solucion_fd(Decision),repartir_grupos_fd(P.invitados,Grupos,Vars),maplist(asignacion,P.invitados,Vars,Asignaciones).
 capacidad_de_fd(Items,Id,C) :- capacidad(Id,Items,C).
 cap_asignado_fd(N,C) :- N #=< C.
 

@@ -12,7 +12,8 @@ tres_mejores_dp(Estados,A) :- findnsols(3,B,(member(B,Estados),mejor_estado_dp(B
 conservar_estado_dp(Estados,A) :- \+ tres_mejores_dp(Estados,A).
 insertar_estado_dp(A,Estados,Estados) :- (memberchk(A,Estados);tres_mejores_dp(Estados,A)),!.
 insertar_estado_dp(A,Estados,Nuevos) :- Raw=[A|Estados],include(conservar_estado_dp(Raw),Raw,Nuevos).
-estados_categoria_dp(P,B,Cs,L,Cat,Estados) :- findall(E,distinct(Items,(estado_categoria_dp(P,B,Cs,L,Cat,E),E=estado(_,_,Items))),Raw),foldl(insertar_estado_dp,Raw,[],Estados).
+estados_categoria_dp(P,B,Cs,L,Cat,Estados) :- findall(E,distinct(Items,(estado_categoria_dp(P,B,Cs,L,Cat,E),E=estado(_,_,Items))),Raw),foldl(insertar_estado_dp,Raw,[],Estados),
+ length(Raw,NR),length(Estados,NE),forall(between(1,NR,_),traza_contar(estados_dp)),format(string(T),'Categoría ~w: ~d compras posibles; quedan ~d tras descartar las dominadas.',[Cat,NR,NE]),traza_info('estados_categoria_dp/6',T).
 combinar_estado_dp(L,Max,estado(C1,N1,I1),estado(C2,N2,I2),estado(C,N,Items)) :- C is C1+C2,C=<L,N is N1+N2,N=<Max,append(I1,I2,Items).
 combinar_categorias_dp([],_,_,Estados,Estados).
 combinar_categorias_dp([Categoria|Categorias],L,Max,Prev,Estados) :- findall(E,(member(A,Prev),member(B,Categoria),combinar_estado_dp(L,Max,A,B,E)),Raw),foldl(insertar_estado_dp,Raw,[],Next),Next\=[],combinar_categorias_dp(Categorias,L,Max,Next,Estados).

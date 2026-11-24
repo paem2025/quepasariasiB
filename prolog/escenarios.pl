@@ -14,8 +14,14 @@ criterio(P,T) :- modo(P,M),
 :- ensure_loaded(mejoras).
 :- ensure_loaded(cobertura).
 
-evaluar(P,R) :- retractall(cache_personal_fd(_,_)), pedido_valido(P),original(P.items,Items,Costo),findall(M,problema(P,Items,Costo,M),Problemas),
- (Problemas=[]->Posible=true;Posible=false),negociar(P,_,Datos),length(Datos.alternativas,Cantidad),criterio(P,Criterio),
- catch(call_with_time_limit(3,(siguiente_opcion(P,Datos,Siguiente),EstadoMejora=completa)),time_limit_exceeded,(Siguiente=null,EstadoMejora=limite_tiempo)),
- cobertura_parcial(P,Datos,Cobertura,EstadoCobertura),
- R=Datos.put(_{coberturaParcial:Cobertura,coberturaEstado:EstadoCobertura,siguienteOpcion:Siguiente,mejoraPresupuestoEstado:EstadoMejora,posible:Posible,costo:Costo,productos:Items,problemas:Problemas,cantidadMostrada:Cantidad,criterio:Criterio}).
+evaluar(P,R) :- traza_reset,retractall(cache_personal_fd(_,_)),
+ traza_fase('pedido_valido/1','Validar el pedido recibido desde Java',pedido_valido(P)),
+ traza_fase('original/3','Calcular costo y porciones del acuerdo original',original(P.items,Items,Costo)),
+ traza_fase('problema/4','Buscar problemas del acuerdo original (findall sobre problema/4)',(findall(M,problema(P,Items,Costo,M),Problemas),length(Problemas,NP),
+  format(string(TP),'El acuerdo original tiene ~d problema(s).',[NP]),traza_info('problema/4',TP))),
+ (Problemas=[]->Posible=true;Posible=false),
+ traza_fase('negociar/3','Negociar: explorar planes, ordenar y explicar',negociar(P,_,Datos)),length(Datos.alternativas,Cantidad),criterio(P,Criterio),
+ catch(call_with_time_limit(3,(traza_fase('siguiente_opcion/3','Buscar qué mejora se obtiene con un poco más de plata',siguiente_opcion(P,Datos,Siguiente)),EstadoMejora=completa)),time_limit_exceeded,(Siguiente=null,EstadoMejora=limite_tiempo,traza_info('siguiente_opcion/3','Se cortó a los 3 segundos (call_with_time_limit/2).'))),
+ traza_fase('cobertura_parcial/4','Si no alcanza, calcular la mejor cobertura parcial',cobertura_parcial(P,Datos,Cobertura,EstadoCobertura)),
+ traza_resultado(Traza),
+ R=Datos.put(_{coberturaParcial:Cobertura,coberturaEstado:EstadoCobertura,siguienteOpcion:Siguiente,mejoraPresupuestoEstado:EstadoMejora,posible:Posible,costo:Costo,productos:Items,problemas:Problemas,cantidadMostrada:Cantidad,criterio:Criterio,traza:Traza}).

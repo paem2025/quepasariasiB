@@ -1,5 +1,6 @@
 :- encoding(utf8).
 :- ensure_loaded(catalogo).
+:- ensure_loaded(traza).
 :- use_module(library(lists)).
 :- ensure_loaded(preferencias).
 apto(false, _).

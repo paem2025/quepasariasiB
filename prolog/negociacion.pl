@@ -36,11 +36,15 @@ plan_admisible(P,Cs,Plan) :-
  preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,Limite),
  (usa_gustos(P)->construir_personal(B,Limite,Raw,Costo,_,_,Asig,Satis)
  ;construir(B.items,B,Limite,Raw,Costo,_,_),Asig=[],Satis=0),
- agrupar(Raw,Items),cubre(B,Items),maplist(respeta_fijo(P,Items),Cs),respeta_opcionales(P,Items,Cs),
+ agrupar(Raw,Items),traza_contar(candidatos),cubre(B,Items),maplist(respeta_fijo(P,Items),Cs),respeta_opcionales(P,Items,Cs),
  cambios_del_plan(P,Items,Cambios,Textos),
- (memberchk(max_cambios,Cs)->limite_cambios(P,Max),Cambios=<Max;true),
+ (memberchk(max_cambios,Cs)->limite_cambios(P,Max),Cambios=<Max;true),traza_contar(validos),
  Plan=plan{costo:Costo,cambios:Cambios,productos:Items,explicaciones:Textos,asignaciones:Asig,preferenciasCumplidas:Satis}.
-factible(P,Cs) :- once(plan_admisible(P,Cs,_)).
+factible(P,Cs) :- (memberchk(presupuesto,Cs)->format(string(T),'¿Existe algún plan con ~w y vaquita de $~2f?',[Cs,P.presupuesto]);format(string(T),'¿Existe algún plan con ~w?',[Cs])),
+ traza_prueba('factible/2',T,once(plan_admisible(P,Cs,_))).
+motor_nombre(P,'Programación dinámica por categorías (grupal_dp.pl)') :- \+usa_gustos(P),usa_motor_fd(P),!.
+motor_nombre(P,'Restricciones CLP(FD) con reparto por persona (personal_fd.pl)') :- usa_motor_fd(P),!.
+motor_nombre(_,'Generar y probar con backtracking (reglas.pl)').
 recolectar(P,Cs,Planes) :- \+usa_gustos(P),usa_motor_fd(P),!,recolectar_grupal_dp(P,Cs,Planes).
 recolectar(P,Cs,Planes) :- usa_motor_fd(P),!,recolectar_personal_fd(P,Cs,Planes).
 recolectar(P,Cs,Planes) :- findall(A,distinct(Compras,(plan_admisible(P,Cs,A),Compras=A.productos)),Planes).
@@ -66,7 +70,9 @@ condicion_json(P,max_cambios,_{id:max_cambios,tipo:maxCambios,descripcion:T}) :-
 % Eliminación por inclusión: retirar cada condición y comprobar consistencia.
 reducir_conflicto([],_,Actual,Actual).
 reducir_conflicto([C|Cs],P,Actual,Core) :- select(C,Actual,Resto),
- (factible(P,Resto)->Nuevo=Actual;Nuevo=Resto),reducir_conflicto(Cs,P,Nuevo,Core).
+ (factible(P,Resto)->Nuevo=Actual,format(string(T),'Sin ~w aparece un plan: ~w es parte del conflicto y se conserva.',[C,C])
+ ;Nuevo=Resto,format(string(T),'Sin ~w sigue sin haber plan: ~w no es necesaria para el conflicto y se descarta.',[C,C])),
+ traza_info('reducir_conflicto/4',T),reducir_conflicto(Cs,P,Nuevo,Core).
 testigo_sin(P,Core,C,_{sin:Id,plan:Plan}) :- select(C,Core,Resto),once(plan_admisible(P,Resto,Plan)),condicion_json(P,C,J),Id=J.id.
 causa_obligatoria(P,T) :- usa_gustos(P),member(G,P.invitados),
  \+ (producto(Id,_,comida,_,_,_,_),apto(P.sinGluten,Id),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza),
@@ -81,15 +87,17 @@ diagnosticar(P,Cs,[],D,BasePosible) :-
 combinacion_k(0,_,[]) :- !.
 combinacion_k(K,[X|Xs],[X|Ys]) :- K>0,K1 is K-1,combinacion_k(K1,Xs,Ys).
 combinacion_k(K,[_|Xs],Ys) :- K>0,combinacion_k(K,Xs,Ys).
-reparacion_k(P,Cs,Negociables,K,R) :- combinacion_k(K,Negociables,Retirar),subtract(Cs,Retirar,Activas),once(plan_admisible(P,Activas,Plan)),maplist(condicion_json(P),Retirar,Condiciones),
+reparacion_k(P,Cs,Negociables,K,R) :- combinacion_k(K,Negociables,Retirar),subtract(Cs,Retirar,Activas),format(string(T),'¿Liberando ~w queda algún plan dentro de la vaquita?',[Retirar]),traza_prueba('reparacion_k/5',T,once(plan_admisible(P,Activas,Plan))),maplist(condicion_json(P),Retirar,Condiciones),
  R=_{cantidadCondiciones:K,condiciones:Condiciones,plan:Plan,minimoNumeroCondiciones:true}.
 reparaciones(P,_,[]) :- \+ factible(P,[presupuesto]),!.
 reparaciones(P,Cs,Rs) :- exclude(=(presupuesto),Cs,Negociables),length(Negociables,N),between(1,N,K),
+ format(string(TK),'Probando todas las formas de liberar ~d condición(es) de ~w.',[K,Negociables]),traza_info('reparaciones/3',TK),
  findnsols(3,R,reparacion_k(P,Cs,Negociables,K,R),Encontradas),Encontradas\=[],!,Rs=Encontradas.
 reparaciones(_,_,[]).
 % Presupuesto mínimo exacto en centavos, conservando todas las demás condiciones.
 minimo_centavos(_,_,Lo,Hi,Hi) :- Hi-Lo=<1,!.
 minimo_centavos(P,Cs,Lo,Hi,Min) :- Mid is (Lo+Hi)//2,Monto is Mid/100,Pm=P.put(presupuesto,Monto),
+ LoP is Lo/100,HiP is Hi/100,format(string(TB),'Búsqueda binaria: el mínimo está entre $~2f y $~2f. Pruebo $~2f.',[LoP,HiP,Monto]),traza_info('minimo_centavos/5',TB),
  (factible(Pm,[presupuesto|Cs])->minimo_centavos(P,Cs,Lo,Mid,Min);minimo_centavos(P,Cs,Mid,Hi,Min)).
 ampliacion_minima(P,Cs,Extra) :- usa_motor_fd(P),!,delete(Cs,presupuesto,SinPresupuesto),
  (resolver_personal(P,SinPresupuesto,costo,[],40,0,Plan)->Monto=Plan.costo,Aumento is max(0,round((Monto-P.presupuesto)*100)/100),Necesario is ceiling(Monto),Extra=Plan.put(_{aumento:Aumento,presupuestoNecesario:Necesario,minimoPresupuesto:true});Extra=null).
@@ -103,11 +111,18 @@ recolectar_informe_fd(P,Cs,Todos,F,TotalF,Completa) :-
  (usa_motor_fd(P),comparacion_muestral_fd(P)->modo(P,Modo),tres_personales_fd(3,P,Cs,Modo,[],Top),
   (Top=[]->Todos=[],F=[],TotalF=0,Completa=true;representantes_fd(P,Cs,Puntos),append(Top,Puntos,Raw),unir_compras_fd(Raw,Todos),frontera(Puntos,F),TotalF=null,Completa=false)
  ;recolectar(P,Cs,Todos),frontera(Todos,F),length(F,TotalF),Completa=true).
-negociar(P,Todos,Datos) :- condiciones(P,Cs),recolectar_informe_fd(P,Cs,Todos,F,TotalF,ComparacionCompleta),modo(P,Modo),ordenar_planes(Modo,Todos,Ordenados),primeros(3,Ordenados,Mejores),
+negociar(P,Todos,Datos) :- condiciones(P,Cs),motor_nombre(P,Motor),format(string(TC),'Condiciones negociables de esta consulta: ~w.',[Cs]),traza_info('condiciones/2',TC),
+ traza_evento(info,'usa_motor_fd/1',Motor,info,_{motor:Motor}),
+ traza_fase('recolectar/3','Generar todos los planes admisibles y su frontera de Pareto',(recolectar_informe_fd(P,Cs,Todos,F,TotalF,ComparacionCompleta),length(Todos,NT),length(F,NF),
+  format(string(TR),'Se encontraron ~d planes válidos; ~d no están dominados por ningún otro.',[NT,NF]),traza_info('frontera/2',TR))),
+ modo(P,Modo),format(string(TO),'Ordenar los planes por criterio ~w (orden lexicográfico con keysort/2).',[Modo]),
+ traza_fase('ordenar_planes/3',TO,(ordenar_planes(Modo,Todos,Ordenados),primeros(3,Ordenados,Mejores))),
  ordenar_planes(cambios,Todos,PorCambios),(PorCambios=[MinPlan|_]->MinCambios=MinPlan.cambios;MinCambios=null),
  muestra_frontera(F,Muestra),(usa_motor_fd(P)->Total=null;length(Todos,Total)),
- diagnosticar(P,Cs,Todos,Diagnostico,BasePosible),
- (Todos=[],BasePosible==true->reparaciones(P,Cs,Reparaciones),ampliacion_minima(P,Cs,Ampliacion);Reparaciones=[],Ampliacion=null),
+ traza_fase('diagnosticar/5','Diagnosticar: si no hay plan, buscar el núcleo mínimo del conflicto',diagnosticar(P,Cs,Todos,Diagnostico,BasePosible)),
+ (Todos=[],BasePosible==true->traza_fase('reparaciones/3','Buscar la menor cantidad de condiciones a liberar',reparaciones(P,Cs,Reparaciones)),
+  traza_fase('ampliacion_minima/3','Calcular la vaquita mínima manteniendo las demás condiciones',ampliacion_minima(P,Cs,Ampliacion))
+ ;Reparaciones=[],Ampliacion=null),
  maplist(condicion_json(P),Cs,Condiciones),
  Datos=_{alternativas:Mejores,pareto:Muestra,totalPareto:TotalF,totalPlanes:Total,minimoCambios:MinCambios,diagnostico:Diagnostico,reparaciones:Reparaciones,ampliacion:Ampliacion,condiciones:Condiciones,criterioSeleccion:Modo,busquedaCompleta:true,comparacionCompleta:ComparacionCompleta}.
 opciones_negociacion_validas(P) :- modo(P,M),memberchk(M,[satisfaccion,cambios,costo]),limite_cambios(P,C),(C==ninguno->true;integer(C),between(0,40,C)).
