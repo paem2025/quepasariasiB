@@ -48,8 +48,11 @@ por ejemplo uno temporal para pruebas.
 3. Ingresar cuánto puede aportar cada persona; el total se calcula multiplicando por
    la cantidad de invitados. Elegir prioridad y, opcionalmente, máximo de cambios.
 4. Revisar qué productos y cantidades deben mantenerse fijos.
-5. Consultar y recorrer la reproducción de compras calculadas por Prolog.
-6. Revisar el resultado en su ventana: compra, costo, reparto y cambios.
+5. Consultar: al terminar el cálculo se abre directamente el resultado en una ventana.
+6. Ver si alcanza, elegir una opción y revisar su costo, sobrante, compra y cambios.
+   Los escenarios con otro aporte o menos asistentes se abren por separado. El detalle
+   empieza por la lista de compras; el reparto y los cambios tienen sus propias vistas.
+   Al volver se conserva la opción seleccionada.
 7. Si se ofrece una revisión, preparar los controles y volver a consultar.
    No se modifica ninguna condición automáticamente.
 8. Comparar hasta seis consultas guardadas en el historial.
@@ -186,23 +189,27 @@ de entrada, no una garantía de resolución para cualquier combinación.
 
 ## Qué muestran las dos trazas
 
-- **Así piensa Prolog** reproduce una selección de compras reales calculadas por el
-  motor, el acuerdo original y la conclusión. No muestra cada rama del backtracking
-  ni transmite eventos en vivo; se selecciona después de la búsqueda.
-- **Ver qué pasa por detrás** muestra eventos instrumentados de ejecución: fases,
+- **Cómo llegamos a este resultado** abre una explicación opcional de hasta cinco pasos:
+  punto de partida, condiciones, conclusión y otros escenarios comprobados. Se arma
+  únicamente con datos guardados por el motor; no representa el orden de ejecución ni
+  cada intento interno. Compra, personas y cambios se consultan por separado.
+- **Registro técnico de Prolog**, dentro de Más detalles y diagnóstico, muestra eventos
+  instrumentados de ejecución: fases,
   consultas de factibilidad, cotas y tiempos. Conserva hasta 600 eventos e informa
   los omitidos. Los contadores corresponden a operaciones registradas, no a todas
   las combinaciones matemáticamente posibles.
 
-La animación explica los resultados. Las reglas y restricciones proceden de Prolog;
-React controla la presentación y reproducción.
+La explicación no retrasa la apertura del resultado. Las reglas y restricciones
+proceden de Prolog; React organiza la presentación y el recorrido opcional.
 
 ## Arquitectura
 
 - `frontend/src/main.jsx`: carga, escenarios, historial y API.
 - `frontend/src/Negociacion.jsx`: condiciones, diagnóstico y comparación.
 - `frontend/src/CatalogoEditor.jsx`: catálogo editable.
-- `frontend/src/CerebroProlog.jsx` y `frontend/src/Traza.jsx`: reproducción y registro técnico.
+- `frontend/src/ResultadoSimple.jsx`: resultado, opción elegida y escenarios separados.
+- `frontend/src/DetalleAcuerdo.jsx`: compra, reparto y cambios con paginación.
+- `frontend/src/CerebroProlog.jsx` y `frontend/src/Traza.jsx`: explicación breve y registro técnico.
 - `backend/`: Spring Boot valida y envía JSON a un proceso SWI-Prolog, sin shell.
 - `prolog/catalogo.pl`: referencia para pruebas; la API suministra el catálogo JSON.
 - `prolog/reglas.pl`: cantidades, cobertura y generación por líneas.
@@ -239,6 +246,7 @@ node tests/variedad.test.cjs
 node tests/variedad-api.test.cjs
 npm run test:optimizer
 npm run test:group
+npm run test:results
 npm run test:integration
 ```
 
@@ -247,7 +255,7 @@ más de cuarenta productos y más de doce líneas. La prueba de variedad por API
 su propio backend y catálogo temporal. Requiere el JAR compilado y las rutas de Java
 y SWI-Prolog indicadas en ese script. No reemplaza los productos del usuario.
 
-`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:group` contrasta las compras sin perfiles con una enumeración independiente: tres recomendaciones, presupuesto mínimo, cobertura parcial, equivalencia con perfiles que aceptan todo y un catálogo amplio para veinte personas. Incluye una regresión de la compra sobredimensionada que antes impedía encontrar opciones al reducir asistentes. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta las suites de interfaz, negociación y veinte invitados, además del oráculo grupal, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
+`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:group` contrasta las compras sin perfiles con una enumeración independiente: tres recomendaciones, presupuesto mínimo, cobertura parcial, equivalencia con perfiles que aceptan todo y un catálogo amplio para veinte personas. Incluye una regresión de la compra sobredimensionada que antes impedía encontrar opciones al reducir asistentes. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta las suites de interfaz, claridad de resultados, negociación y veinte invitados, además del oráculo grupal, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
 
 Con backend y frontend activos, las pruebas de flujo usan un DOM simulado contra la API
 real; requieren los productos de referencia que usan sus casos:

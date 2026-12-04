@@ -105,11 +105,16 @@ no hace falta afirmar que todo el programa está escrito de manera declarativa.
 
 ## Cómo explicar el cerebro y el registro técnico
 
-**Así piensa Prolog** reproduce una selección de compras efectivamente calculadas,
-el acuerdo original y la conclusión. La animación comienza después de recibir la
-respuesta; no es una transmisión del backtracking ni enumera cada intento interno.
+El resultado aparece primero: si alcanza, qué compra se recomienda y qué cambia.
+Las alternativas con más aporte o menos asistentes tienen vistas separadas para no
+mezclar sus presupuestos ni su cobertura con los de la consulta original.
 
-**Ver qué pasa por detrás** muestra eventos instrumentados: fases, comprobaciones,
+**Cómo llegamos a este resultado** es una explicación opcional de hasta cinco pasos:
+acuerdo original, condiciones, conclusión y otros escenarios comprobados. Usa los
+datos guardados por Prolog. No es una transmisión del backtracking ni pretende mostrar
+el orden real de los intentos internos.
+
+**Registro técnico de Prolog** muestra eventos instrumentados: fases, comprobaciones,
 cotas de optimización y tiempos. El registro guarda hasta 600 eventos y comunica los
 omitidos. Sus contadores miden las operaciones instrumentadas, no todas las posibles
 combinaciones del problema. Ambas vistas ayudan a explicar el motor, pero no reemplazan
