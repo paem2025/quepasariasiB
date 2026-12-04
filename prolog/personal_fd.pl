@@ -1,7 +1,7 @@
 :- discontiguous recolectar_personal_fd/3, hall_reparto_fd/4.
 :- multifile usa_motor_fd/1.
-usa_motor_fd(P) :- usa_gustos(P),!.
-usa_motor_fd(P) :- length(P.items,N),N>=6.
+% Selector historico: CLP(FD) con gustos y programacion dinamica sin perfiles.
+usa_motor_fd(_).
 :- encoding(utf8).
 :- use_module(library(clpfd)).
 % Compras y reparto comparten un modelo CLP(FD). El precio se expresa en centavos

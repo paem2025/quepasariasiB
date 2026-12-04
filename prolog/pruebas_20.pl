@@ -4,9 +4,17 @@
 perfil_base(N,G) :- G=_{nombre:N,dieta:sin_restriccion,gustos:_{asado:prefiere,pollo:acepta,choripan:rechaza,provoleta:rechaza,hamburguesa_vegetal:rechaza}}.
 pedido(N,B,P) :- length(Gs,N),maplist(perfil_base(invitado),Gs),P=_{personas:N,presupuesto:B,sinGluten:false,permitirQuitar:true,items:[_{producto:asado,cantidad:10,fijo:false},_{producto:agua,cantidad:5,fijo:false}],invitados:Gs}.
 oraculo(P,Cs,A) :- preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,L),
- (usa_gustos(P)->construir_personal(B,L,Raw,Costo,_,_,Asig,Satis);construir(B.items,B,L,Raw,Costo,_,_),Asig=[],Satis=0),
+ (usa_gustos(P)->construir_personal(B,L,Raw,Costo,_,_,Asig,Satis);construir_grupal_oraculo(B,L,Raw,Costo),Asig=[],Satis=0),
  agrupar(Raw,Items),cubre(B,Items),maplist(respeta_fijo(P,Items),Cs),respeta_opcionales(P,Items,Cs),cambios_del_plan(P,Items,C,T),
  (memberchk(max_cambios,Cs)->limite_cambios(P,M),C=<M;true),A=plan{costo:Costo,cambios:C,preferenciasCumplidas:Satis,productos:Items,asignaciones:Asig,explicaciones:T}.
+% Enumeracion del mismo dominio sin la poda dinamica, para contrastar top 3 y Pareto.
+comidas_grupal_oraculo([],_,[],0).
+comidas_grupal_oraculo([Id|Ids],P,Items,Costo) :- cantidad_comida_grupal_dp(P,Id,Q),
+ (Q=:=0->Parcial=[],C=0;apto(P.sinGluten,Id),materializar(Id,Q,I,C),Parcial=[I]),
+ comidas_grupal_oraculo(Ids,P,Resto,CR),append(Parcial,Resto,Items),Costo is C+CR.
+construir_grupal_oraculo(P,L,Items,Costo) :- findall(Id,producto(Id,_,comida,_,_,_,_),Ids),
+ comidas_grupal_oraculo(Ids,P,Comidas,CC),CC=<L,Resto is L-CC,include(no_comida,P.items,Lineas),
+ construir(Lineas,P,Resto,Otros,CO,_,_),append(Comidas,Otros,Items),Costo is CC+CO.
 metrica(A,m(A.costo,A.cambios,A.preferenciasCumplidas)).
 metricas(As,Ms) :- maplist(metrica,As,Raw),sort(Raw,Ms).
 orden_metrica(satisfaccion,A,k(N,A.cambios,A.costo)) :- N is -A.preferenciasCumplidas.

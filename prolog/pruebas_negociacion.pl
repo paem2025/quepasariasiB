@@ -10,7 +10,7 @@ test(reparacion_no_cambia_entrada) :- fijos(19000,P),copy_term(P,Antes),once(eva
 test(maximo_un_cambio_impide_reemplazo) :- base(25000,B),P=B.put(maxCambios,1),once(evaluar(P,R)),assertion(R.alternativas==[]),assertion(R.diagnostico.estado==conflicto_minimo),R.reparaciones=[A|_],assertion(A.cantidadCondiciones=:=1),A.condiciones=[Cond],assertion(Cond.tipo==maxCambios).
 test(maximo_dos_permite_reemplazo) :- base(25000,B),P=B.put(_{maxCambios:2,criterio:cambios}),once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.cambios=:=2),assertion(R.minimoCambios=:=2),assertion(A.costo=<25000).
 test(conteo_quitar_y_agregar) :- base(50000,P),materializar(pollo,3,F,_),materializar(agua,2,W,_),cambios_del_plan(P,[F,W],N,T),assertion(N=:=2),length(T,2).
-test(cero_cambios_conserva_original) :- base(50000,B),P=B.put(_{maxCambios:0,criterio:cambios}),once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.cambios=:=0),assertion(A.costo=:=39200),assertion(R.totalPlanes=:=1).
+test(cero_cambios_conserva_original) :- base(50000,B),P=B.put(_{maxCambios:0,criterio:cambios}),once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.cambios=:=0),assertion(A.costo=:=39200),assertion(R.totalPlanes==null),assertion(R.alternativas=[_]).
 test(modo_costo) :- base(50000,B),P=B.put(criterio,costo),once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.costo=:=18200),assertion(A.cambios=:=2).
 test(modo_cambios) :- base(50000,B),P=B.put(criterio,cambios),once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.cambios=:=0),assertion(A.costo=:=39200).
 test(pareto_no_dominados) :- A=_{costo:100,cambios:2,preferenciasCumplidas:2,productos:[]},B=_{costo:120,cambios:1,preferenciasCumplidas:3,productos:[]},C=_{costo:130,cambios:3,preferenciasCumplidas:1,productos:[]},frontera([A,B,C],F),length(F,2),assertion(member(A,F)),assertion(member(B,F)),assertion(\+member(C,F)).
@@ -38,7 +38,7 @@ test(cero_cambios_certifica_minimo_aun_sin_comparacion,[setup(nb_setval(wif_comp
  minimo_cambios_comprobado(P,[A],false,Min),assertion(Min=:=0).
 pedido_limite_agregado(P) :- P=_{personas:20,presupuesto:1000000,sinGluten:false,permitirQuitar:true,criterio:costo,
  items:[_{producto:pollo,cantidad:10,fijo:true},_{producto:agua,cantidad:30,fijo:false},_{producto:gaseosa,cantidad:30,fijo:false}]}.
-mejor_con_limite(generar,P,A) :- assertion(\+usa_motor_fd(P)),condiciones(P,Cs),findall(X,plan_admisible(P,Cs,X),Planes),ordenar_planes(costo,Planes,[A|_]).
+mejor_con_limite(grupal_publico,P,A) :- assertion(usa_motor_fd(P)),condiciones(P,Cs),findall(X,plan_admisible(P,Cs,X),Planes),ordenar_planes(costo,Planes,[A|_]).
 mejor_con_limite(dp,P,A) :- condiciones(P,Cs),resolver_grupal_dp(P,Cs,costo,[],20,0,A).
 mejor_con_limite(fd,P0,A) :- length(Gs,20),maplist(=(_{nombre:invitado,gustos:_{pollo:prefiere}}),Gs),P=P0.put(invitados,Gs),condiciones(P,Cs),resolver_personal(P,Cs,costo,[],sin_limite,0,A).
 test(reemplazo_no_genera_sesenta_unidades) :-
@@ -47,7 +47,7 @@ test(reemplazo_no_genera_sesenta_unidades) :-
  assertion(\+eleccion(B,L,pollo,_,_)).
 test(agrupar_respeta_limite_total) :- materializar(agua,20,A,_),materializar(agua,10,B,_),materializar(agua,11,C,_),
  agrupar([A,B],[I]),assertion(I.cantidad=:=30),assertion(\+agrupar([A,C],_)).
-test(motores_optimizan_sin_superar_limite,[forall(member(M,[generar,dp,fd]))]) :-
+test(motores_optimizan_sin_superar_limite,[forall(member(M,[grupal_publico,dp,fd]))]) :-
  pedido_limite_agregado(P),assertion(pedido_valido(P)),once(mejor_con_limite(M,P,A)),
  assertion(A.costo=:=198000),assertion(A.cambios=:=0),forall(member(I,A.productos),assertion(I.cantidad=<30)).
 pedido_con_comida_sobrante(P) :- P=_{personas:1,presupuesto:20000,sinGluten:false,permitirQuitar:true,criterio:cambios,

@@ -45,7 +45,8 @@ por ejemplo uno temporal para pruebas.
 1. Cargar nombre, invitados, productos, cantidades, gustos y condiciones, o elegir
    un ejemplo preparado que usa el catálogo actual.
 2. Pulsar **Cargar juntada y explorar**.
-3. Ingresar la vaquita, elegir prioridad y, opcionalmente, máximo de cambios.
+3. Ingresar cuánto puede aportar cada persona; el total se calcula multiplicando por
+   la cantidad de invitados. Elegir prioridad y, opcionalmente, máximo de cambios.
 4. Revisar qué productos y cantidades deben mantenerse fijos.
 5. Consultar y recorrer la reproducción de compras calculadas por Prolog.
 6. Revisar el resultado en su ventana: compra, costo, reparto y cambios.
@@ -92,9 +93,10 @@ al autorizar y consultar se vuelve a optimizar según la prioridad elegida.
 Cuando no alcanza, se calcula el mínimo de dinero en centavos manteniendo las demás
 condiciones. Se usan consultas de factibilidad y optimización del costo; el motor
 CLP(FD) fija objetivos mediante búsqueda binaria sobre cotas. La propuesta incluye
-una compra testigo y el presupuesto entero necesario para reconsultar, redondeado hacia
-arriba. El aumento mostrado es la diferencia respecto de esa vaquita entera; el costo
-de la compra conserva sus centavos.
+una compra testigo y el presupuesto entero necesario para reconsultar. La interfaz
+redondea hacia arriba el aporte por persona a pesos enteros y muestra cuánto debe sumar
+cada uno, el total reunido y cualquier diferencia de redondeo respecto del costo mínimo.
+El costo de la compra conserva sus centavos.
 Si el problema persiste sin el límite de dinero, no se ofrece aumentar como solución.
 
 Si ya hay una compra viable, la consulta adicional de mejora busca una opción superior
@@ -104,7 +106,8 @@ si se agota, no se afirma que no existan mejoras.
 La cobertura parcial es un escenario separado: informa a cuántos asistentes se puede
 cubrir y quiénes quedan fuera. No se presenta como un acuerdo válido para todo el grupo
 ni elimina invitados del plan original. Debe leerse junto con el estado de esa búsqueda
-y las condiciones que mantiene.
+y las condiciones que mantiene. Conserva la misma vaquita total: no descuenta los
+aportes de quienes quedarían fuera. Las cantidades fijas tampoco se reducen.
 
 ## Comparación de acuerdos
 
@@ -112,13 +115,14 @@ Un plan domina a otro si no cuesta más, satisface al menos tantas primeras opci
 y no modifica más productos, mejorando estrictamente alguna de esas métricas.
 Se agrupan compras que comparten las tres métricas.
 
-En casos pequeños se calcula la frontera completa del espacio modelado. Se muestran
-hasta doce perfiles de acuerdo y se informa el total. En escenarios grandes se entrega
-una selección explícita: ocurre con más de seis comidas, seis o más líneas originales
-o siete o más perfiles alimentarios distintos. Las recomendaciones se obtienen por
-optimización exacta según la prioridad; la comparación adicional no enumera todas las compras.
+Sin gustos individuales, la programación dinámica conserva la frontera completa de
+métricas del espacio modelado. Con perfiles, la comparación es completa en casos pequeños;
+se entrega una selección explícita con más de seis comidas, seis o más líneas originales
+o siete o más perfiles alimentarios distintos. Se muestran hasta doce perfiles de acuerdo
+y se informa el total o que es una selección. Las recomendaciones se obtienen por
+optimización exacta según la prioridad; no se enumeran todas las compras en pantalla.
 
-Con más de seis comidas, explorar representantes adicionales tiene tres segundos. Si se
+Con perfiles y más de seis comidas, explorar representantes adicionales tiene tres segundos. Si se
 agota, se informa `comparacionTiempoAgotado` y se conserva la comparación entre las
 recomendaciones calculadas. No se debe interpretar esa selección como la frontera completa
 ni como una prueba de dominancia global de cada compra incluida.
@@ -150,14 +154,24 @@ no son cotizaciones automáticas.
 
 ## Espacio de búsqueda y límites
 
-Las garantías se refieren al catálogo y cantidades generadas por el modelo. Con perfiles
-se combinan comidas con sus cantidades originales y cantidades que cubren entre cero y
-el número de invitados, redondeadas al paso de compra. Se busca un reparto compatible
-que optimice primeras preferencias. Una comida original sobrante puede conservarse aunque nadie la elija, siempre que respete las condiciones globales; no se asigna a quienes la rechazan ni se agregan cantidades nuevas de una comida que nadie acepta.
+Las garantías se refieren al catálogo y cantidades generadas por el modelo. Las comidas
+pueden combinarse, agregarse, quitarse o reducirse, con o sin gustos individuales. Para
+cada producto se considera cero, su cantidad original y las cantidades mínimas que cubren
+entre una y el número de personas, redondeadas al paso de compra. No se obliga a conservar
+las porciones de cada comida original si sobran. Un producto fijo mantiene su cantidad
+exacta; otras comidas pueden complementar lo que falte.
 
-Sin perfiles se sustituyen líneas dentro de su categoría conservando porciones o
-completando un déficit. Bebidas y postres siguen este espacio por líneas; no se exploran
-todas las reducciones y mezclas arbitrarias. No se agrega alcohol en una línea sin alcohol.
+Sin perfiles, Prolog usa programación dinámica: por cada capacidad cubierta (hasta el
+total de asistentes) y cantidad de cambios conserva las tres compras distintas de menor
+costo. Esto permite obtener las tres recomendaciones y la frontera de métricas sin
+inventar gustos ni asignaciones personales. Con perfiles, CLP(FD) busca un reparto
+compatible que optimice primeras preferencias. Una comida original sobrante puede
+conservarse aunque nadie la elija, siempre que respete las condiciones globales; no se
+asigna a quienes la rechazan ni se agregan cantidades nuevas de una comida que nadie acepta.
+
+Bebidas y postres se sustituyen por líneas conservando porciones o completando un déficit;
+no se exploran todas las reducciones y mezclas arbitrarias de esas categorías. No se
+agrega alcohol en una línea sin alcohol.
 Si no se permite quitar opcionales, se exige postre suficiente cuando se había seleccionado
 y se conservan extras. Un bloqueo fija la cantidad original exacta.
 
@@ -193,7 +207,8 @@ React controla la presentación y reproducción.
 - `prolog/catalogo.pl`: referencia para pruebas; la API suministra el catálogo JSON.
 - `prolog/reglas.pl`: cantidades, cobertura y generación por líneas.
 - `prolog/preferencias.pl` y `prolog/personal_fd.pl`: compatibilidad, reparto y CLP(FD).
-- `prolog/grupal_dp.pl`: resolución grupal sin perfiles mediante estados por categoría.
+- `prolog/grupal_dp.pl`: compras de comida sin perfiles mediante estados de capacidad,
+  costo y cambios, combinados con las demás categorías.
 - `prolog/negociacion.pl`: ranking, conflictos, reparaciones y comparación.
 - `prolog/mejoras.pl` y `prolog/cobertura.pl`: más presupuesto y cobertura parcial.
 - `prolog/traza.pl`: eventos observados y selección explicativa de compras.
@@ -204,7 +219,7 @@ React controla la presentación y reproducción.
 Desde la raíz, cargar explícitamente las suites de Prolog:
 
 ```powershell
-& 'C:\Program Files\swipl\bin\swipl.exe' -q -g "load_files(['prolog/pruebas.pl','prolog/pruebas_20.pl','prolog/pruebas_negociacion.pl','prolog/pruebas_cobertura.pl','prolog/pruebas_traza.pl']),run_tests,halt"
+& 'C:\Program Files\swipl\bin\swipl.exe' -q -g "load_files(['prolog/pruebas.pl','prolog/pruebas_20.pl','prolog/pruebas_negociacion.pl','prolog/pruebas_cobertura.pl','prolog/pruebas_traza.pl','prolog/pruebas_grupal.pl']),run_tests,halt"
 ```
 
 Incluyen comparaciones con enumeración exhaustiva en casos pequeños, conflictos,
@@ -223,6 +238,7 @@ node tests/detalle-acuerdo.test.cjs
 node tests/variedad.test.cjs
 node tests/variedad-api.test.cjs
 npm run test:optimizer
+npm run test:group
 npm run test:integration
 ```
 
@@ -231,7 +247,7 @@ más de cuarenta productos y más de doce líneas. La prueba de variedad por API
 su propio backend y catálogo temporal. Requiere el JAR compilado y las rutas de Java
 y SWI-Prolog indicadas en ese script. No reemplaza los productos del usuario.
 
-`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta siete suites, incluidos los escenarios de veinte invitados, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
+`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:group` contrasta las compras sin perfiles con una enumeración independiente: tres recomendaciones, presupuesto mínimo, cobertura parcial, equivalencia con perfiles que aceptan todo y un catálogo amplio para veinte personas. Incluye una regresión de la compra sobredimensionada que antes impedía encontrar opciones al reducir asistentes. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta las suites de interfaz, negociación y veinte invitados, además del oráculo grupal, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
 
 Con backend y frontend activos, las pruebas de flujo usan un DOM simulado contra la API
 real; requieren los productos de referencia que usan sus casos:

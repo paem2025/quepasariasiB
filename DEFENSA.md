@@ -25,6 +25,12 @@ expresan compatibilidad y las condiciones de una compra válida. CLP(FD) relacio
 cantidades, capacidades, asignaciones, costo, cambios y satisfacción. Las consultas
 buscan valores que cumplan esas relaciones y optimizan según una prioridad explícita.
 
+Sin gustos individuales, el motor usa programación dinámica en Prolog. Considera las
+cantidades posibles de cada comida y conserva compras según porciones cubiertas, costo
+y cambios. Puede reducir una compra sobredimensionada o combinar alimentos hasta cubrir
+al grupo. «No se toca» conserva la cantidad exacta de ese producto, aunque otras comidas
+puedan completar las porciones faltantes. No inventa preferencias ni repartos por nombre.
+
 ## Preparar una demostración reproducible
 
 Antes de la clase, ensayar con el catálogo que se usará y conservar una copia. Los
@@ -35,7 +41,8 @@ no deben presentarse como resultados inevitables del programa actual.
    original; explicar que el catálogo puede editarse y admite nuevos productos.
 2. Consultar con suficiente dinero. Abrir el acuerdo y responder: qué compramos,
    cuánto gastamos, quién come cada cosa y cuántos reciben una primera opción.
-3. Bajar la vaquita. Mostrar qué se cambia y cuánto queda disponible. Las condiciones
+3. Bajar el aporte por persona y mostrar la vaquita total calculada. Mostrar qué se
+   cambia y cuánto queda disponible. Las condiciones
    obligatorias deben mantenerse incluso cuando eso impida encontrar solución.
 4. Cambiar la prioridad entre satisfacción, costo y cambios. Explicar la elección y
    sus desempates: una recomendación depende del criterio, no de una idea ambigua de
@@ -61,6 +68,8 @@ Conviene preparar una explicación corta de estos lugares:
 - `prolog/preferencias.pl`: una regla de compatibilidad alimentaria y preferencias.
 - `prolog/personal_fd.pl`: una restricción que vincule porciones con asignaciones o
   costo con presupuesto; explicar qué relación expresa y sus variables.
+- `prolog/grupal_dp.pl`: cantidades de comida y estados de capacidad, costo y cambios
+  cuando no se cargan gustos individuales.
 - `prolog/negociacion.pl`: prioridad, diagnóstico y revisión de condiciones.
 
 Relacionar el código con un invitado y un producto del caso mostrado. Por ejemplo:
@@ -84,11 +93,14 @@ no hace falta afirmar que todo el programa está escrito de manera declarativa.
 - **Producto modificado:** aparece con una cantidad total diferente del acuerdo original.
   Sustituir un producto por otro implica dos modificaciones.
 - **Presupuesto mínimo:** menor costo manteniendo las demás condiciones en el espacio
-  modelado. El presupuesto entero para reconsultar puede redondearse hacia arriba.
-- **Comparación:** en casos pequeños la frontera es completa; en casos grandes se indica
-  que es una selección. No se atribuye dominancia global a toda compra de esa selección.
+  modelado. El aporte igual por persona se redondea hacia arriba a pesos enteros;
+  se distinguen el costo mínimo y la vaquita efectivamente reunida.
+- **Comparación:** sin perfiles se conserva la frontera de métricas del espacio modelado.
+  Con perfiles es completa en casos pequeños; en casos grandes se indica que es una
+  selección. No se atribuye dominancia global a toda compra de esa selección.
 - **Cobertura parcial:** escenario con menos asistentes cubiertos, identificados en el
-  resultado. No es una solución completa para los invitados originales.
+  resultado. Mantiene la vaquita total y las cantidades fijas, aunque asistan menos
+  personas. No es una solución completa para los invitados originales.
 - **Tiempo agotado:** significa que la búsqueda no concluyó, no que sea imposible.
 
 ## Cómo explicar el cerebro y el registro técnico
@@ -107,7 +119,9 @@ las reglas y restricciones que se deben defender.
 
 Las suites de Prolog verifican compras, asignaciones, dietas, cambios, bloqueos,
 diagnósticos, reparaciones y trazas. Casos pequeños comparan la optimización con una
-enumeración exhaustiva independiente. Hay pruebas de veinte invitados, variedad ampliada,
+enumeración exhaustiva independiente, tanto con perfiles como sin gustos cargados.
+Se comprueba que reducir las porciones sobrantes permita encontrar compras válidas y
+que los bloqueos sigan respetándose. Hay pruebas de veinte invitados, variedad ampliada,
 contratos de API e interacción React. Los comandos están en `README.md`.
 
 Presentar el resultado de la ejecución actual, no solo el número de pruebas ni un
