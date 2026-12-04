@@ -8,10 +8,12 @@ usa_motor_fd(P) :- length(P.items,N),N>=6.
 % y la cantidad en cuartos de unidad, sin redondeos durante la búsqueda.
 cuartos(Q,U) :- U is round(Q*4).
 original_cuartos(P,Id,U) :- (member(L,P.items),L.producto==Id->cuartos(L.cantidad,U);U=0).
+% Una comida sobrante puede conservarse sin asignarse a nadie. Su cantidad
+% original sigue siendo una opcion; no se compran mas porciones no aceptadas.
 variable_comida_fd(P,Id,U) :- original_comida(P,Id,Original,_),cuartos(Original,OU),
  (bloqueada_busqueda(P,Id)->U#=OU
  ;\+ apto(P.sinGluten,Id)->U#=0
- ;\+ (member(G,P.invitados),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza)->U#=0
+ ;\+ (member(G,P.invitados),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza)->list_to_fdset([0,OU],Set),U in_set Set
  ;producto(Id,_,_,_,S,_,_),paso(Id,Paso),findall(X,(between(0,P.personas,K),Q is ceiling(K/(S*Paso)-0.000001)*Paso,cuartos(Q,X)),Xs),sort([OU|Xs],Opciones),list_to_fdset(Opciones,Set),U in_set Set).
 linea_fd(P,L,linea(Var,Opciones)) :- findall(Id-U,(eleccion(P,L,Id,Q,_),cuartos(Q,U),(Id==ninguno;apto(P.sinGluten,Id))),Raw),sort(Raw,Opciones),length(Opciones,N),N>0,Var in 1..N.
 aporte_fd(Id,linea(V,Opciones),A) :- findall(Q,(member(K-U,Opciones),(K==Id->Q=U;Q=0)),Valores),element(V,Valores,A).

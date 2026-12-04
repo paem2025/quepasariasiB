@@ -6,7 +6,7 @@
 apto(false, _).
 apto(true, Id) :- producto(Id,_,_,_,_,_,true).
 max_cantidad_producto(30).
-linea_valida(L) :- is_dict(L),get_dict(producto,L,Id),atom(Id),producto(Id,_,_,_,_,_,_),get_dict(cantidad,L,Q),number(Q),Q>0,max_cantidad_producto(Max),Q=<Max,paso(Id,Paso),Multiplo is Q/Paso,abs(Multiplo-round(Multiplo))<0.000001,get_dict(fijo,L,F),memberchk(F,[true,false]).
+linea_valida(L) :- is_dict(L),get_dict(producto,L,Id),atom(Id),producto(Id,_,_,_,_,_,_),get_dict(cantidad,L,Q),number(Q),Q>0,max_cantidad_producto(Max),Q=<Max,paso(Id,Paso),Multiplo is Q/Paso,Multiplo=:=round(Multiplo),get_dict(fijo,L,F),memberchk(F,[true,false]).
 pedido_valido(P) :- is_dict(P),opciones_negociacion_validas(P),gustos_validos(P),get_dict(personas,P,N),integer(N),between(1,20,N),get_dict(presupuesto,P,B),integer(B),between(1,1000000,B),get_dict(sinGluten,P,G),memberchk(G,[true,false]),get_dict(permitirQuitar,P,Q),memberchk(Q,[true,false]),get_dict(items,P,Items),is_list(Items),length(Items,Len),Len>=1,maplist(linea_valida,Items),findall(Id,(member(L,Items),Id=L.producto),Ids),sort(Ids,Unicos),length(Unicos,Len).
 materializar(Id,Q,Item,Costo) :- producto(Id,Nombre,Cat,Precio,S,Unidad,_),Costo is round(Q*Precio*100)/100,Porciones is floor(Q*S+0.000001),Cantidad is float(Q),Item=item{producto:Id,nombre:Nombre,categoria:Cat,cantidad:Cantidad,unidad:Unidad,porciones:Porciones,subtotal:Costo}.
 original([],[],0).

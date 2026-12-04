@@ -23,4 +23,17 @@ test(veinte_presupuesto_imposible) :- pedido(20,1,P),call_with_time_limit(10,eva
 test(optimizador_equivale_enumeracion,[forall((member(B,[10000,20000,50000]),member(M,[satisfaccion,cambios,costo])))]) :- pedido(3,B,P0),P=P0.put(_{criterio:M,items:[_{producto:asado,cantidad:1.5,fijo:false},_{producto:agua,cantidad:1,fijo:false}]}),comprobar_oraculo(P).
 test(lista_grande_equivale_enumeracion,[forall(member(M,[satisfaccion,cambios,costo]))]) :- P=_{personas:3,presupuesto:25000,sinGluten:false,permitirQuitar:true,criterio:M,invitados:[],items:[_{producto:asado,cantidad:1.5,fijo:false},_{producto:agua,cantidad:1,fijo:false},_{producto:helado,cantidad:1,fijo:false},_{producto:carbon,cantidad:1,fijo:false},_{producto:hielo,cantidad:1,fijo:false},_{producto:pan,cantidad:1,fijo:false}]},comprobar_oraculo(P).
 test(sexta_comida_dinamica,[setup((assertz(user:producto(pizza_test,'Pizza',comida,8000,4,unidad,true)),assertz(user:tipo_dieta(pizza_test,vegano)))),cleanup((retractall(user:producto(pizza_test,_,_,_,_,_,_)),retractall(user:tipo_dieta(pizza_test,_))))]) :- G=_{nombre:vegan,dieta:vegano,gustos:_{asado:rechaza,pollo:rechaza,choripan:rechaza,provoleta:rechaza,hamburguesa_vegetal:rechaza,pizza_test:prefiere}},length(Gs,20),maplist(=(G),Gs),pedido(20,200000,B),P=B.put(invitados,Gs),call_with_time_limit(10,evaluar(P,D)),D.alternativas=[A|_],assertion(A.preferenciasCumplidas=:=20),member(I,A.productos),I.producto==pizza_test,assertion(I.cantidad=:=5).
+% La poda debe conservar tres compras distintas incluso cuando sus metricas empatan.
+test(dp_empates_preserva_tres_con_mejor_nuevo,[forall(permutation([estado(100,1,[a]),estado(100,1,[b]),estado(100,1,[c]),estado(90,1,[d])],Entrada))]) :-
+ foldl(insertar_estado_dp,Entrada,[],Estados),length(Estados,3),
+ assertion(memberchk(estado(90,1,[d]),Estados)).
+
+crear_comidas_empate_dp :- forall(member(Id-Precio,[empate_a-100,empate_b-100,empate_c-100,empate_d-90]),assertz(user:producto(Id,Id,comida,Precio,2,unidad,true))).
+limpiar_comidas_empate_dp :- forall(member(Id,[empate_a,empate_b,empate_c,empate_d]),retractall(user:producto(Id,_,_,_,_,_,_))).
+test(dp_recomendaciones_empatadas_equivalen_enumeracion,[setup(crear_comidas_empate_dp),cleanup(limpiar_comidas_empate_dp)]) :-
+ P=_{personas:1,presupuesto:100000,sinGluten:false,permitirQuitar:true,criterio:costo,invitados:[],
+ items:[_{producto:asado,cantidad:0.5,fijo:false},_{producto:agua,cantidad:1,fijo:true},
+ _{producto:carbon,cantidad:1,fijo:true},_{producto:hielo,cantidad:1,fijo:true},
+ _{producto:pan,cantidad:1,fijo:true},_{producto:ensalada,cantidad:1,fijo:true}]},
+ comprobar_oraculo(P).
 :- end_tests(escala_20).

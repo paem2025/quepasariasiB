@@ -22,7 +22,7 @@ cupo(Items,K-Id,K-C) :- capacidad(Id,Items,Cap),C in 0..30,C #=< Cap.
 asignacion(G,K,_{nombre:G.nombre,producto:Id,comida:Nombre,preferencia:Pref,dieta:D}) :- comida_id(K,Id),producto(Id,Nombre,_,_,_,_,_),gusto(G,Id,Pref),dieta_invitado(G,D).
 original_comida(P,Id,Q,F) :- (member(L,P.items),L.producto==Id -> Q=L.cantidad,F=L.fijo ; Q=0,F=false).
 cantidad_comida(P,Id,Q) :- original_comida(P,Id,Original,Fijo),
- ((Fijo==true;bloqueada_busqueda(P,Id)) -> Q=Original ; \+ (member(G,P.invitados),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza) -> Q=0 ; producto(Id,_,_,_,S,_,_),paso(Id,Paso),findall(Cantidad,(between(0,P.personas,K),Cantidad is ceiling(K/(S*Paso)-0.000001)*Paso),Base),sort([Original|Base],Opciones),member(Q,Opciones)).
+ ((Fijo==true;bloqueada_busqueda(P,Id)) -> Q=Original ; \+ (member(G,P.invitados),dieta_compatible(G,Id),gusto(G,Id,V),V\==rechaza) -> (Q=0;Original>0,Q=Original) ; producto(Id,_,_,_,S,_,_),paso(Id,Paso),findall(Cantidad,(between(0,P.personas,K),Cantidad is ceiling(K/(S*Paso)-0.000001)*Paso),Base),sort([Original|Base],Opciones),member(Q,Opciones)).
 comidas([],_,_,[],0,0,[]).
 comidas([Id|Ids],P,Limite,Items,Costo,Cambios,Textos) :-
  cantidad_comida(P,Id,Q),original_comida(P,Id,Original,_),

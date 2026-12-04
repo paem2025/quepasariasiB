@@ -50,4 +50,17 @@ test(agrupar_respeta_limite_total) :- materializar(agua,20,A,_),materializar(agu
 test(motores_optimizan_sin_superar_limite,[forall(member(M,[generar,dp,fd]))]) :-
  pedido_limite_agregado(P),assertion(pedido_valido(P)),once(mejor_con_limite(M,P,A)),
  assertion(A.costo=:=198000),assertion(A.cambios=:=0),forall(member(I,A.productos),assertion(I.cantidad=<30)).
+pedido_con_comida_sobrante(P) :- P=_{personas:1,presupuesto:20000,sinGluten:false,permitirQuitar:true,criterio:cambios,
+ items:[_{producto:pollo,cantidad:0.5,fijo:false},_{producto:hamburguesa_vegetal,cantidad:1,fijo:false},_{producto:agua,cantidad:1,fijo:false}],
+ invitados:[_{nombre:paul,gustos:_{pollo:prefiere}}]}.
+test(original_valido_con_sobrante_admite_cero_cambios) :-
+ pedido_con_comida_sobrante(B),P=B.put(maxCambios,0),evaluar(P,R),
+ assertion(R.posible==true),R.alternativas=[A|_],assertion(A.cambios=:=0),assertion(A.costo=:=R.costo),
+ A.asignaciones=[G],assertion(G.producto==pollo).
+test(sobrante_sin_aceptacion_se_puede_quitar_por_costo) :-
+ pedido_con_comida_sobrante(B),P=B.put(criterio,costo),evaluar(P,R),R.alternativas=[A|_],
+ assertion(A.costo=:=4600),assertion(A.cambios=:=1),assertion(\+ (member(I,A.productos),get_dict(producto,I,hamburguesa_vegetal))).
+test(sobrante_solo_admite_cantidad_original_o_cero) :-
+ pedido_con_comida_sobrante(P),condiciones(P,Cs),preparar_busqueda(P,Cs,B),
+ findall(Q,cantidad_comida(B,hamburguesa_vegetal,Q),Qs),sort(Qs,Unicas),assertion(Unicas==[0,1]).
 :- end_tests(negociacion).

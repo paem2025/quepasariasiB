@@ -7,7 +7,10 @@ fijo_categoria_dp(C,fijo(Id)) :- producto(Id,_,C,_,_,_,_).
 estado_categoria_dp(P,B,Cs,L,Cat,E) :- include(linea_categoria_dp(Cat),B.items,Lineas),construir(Lineas,B,L,Raw,Costo,_,_),agrupar(Raw,Items),
  (requerida(Cat,B)->porciones(Cat,Items,N),N>=P.personas;true),include(fijo_categoria_dp(Cat),Cs,Fijos),maplist(respeta_fijo(P,Items),Fijos),
  (Cat==extra->respeta_opcionales(P,Items,Cs);true),include(linea_categoria_dp(Cat),P.items,Antes),Pc=P.put(items,Antes),cambios_del_plan(Pc,Items,Cambios,_),E=estado(Costo,Cambios,Items).
-mejor_estado_dp(estado(C1,N1,I1),estado(C2,N2,I2)) :- I1\==I2,C1=<C2,N1=<N2.
+% Desempatar compras con iguales metricas evita que se eliminen unas a otras.
+% Si tres empatadas reciben una compra mejor, conservamos esta y dos testigos.
+mejor_estado_dp(estado(C1,N1,I1),estado(C2,N2,I2)) :- I1\==I2,C1=<C2,N1=<N2,
+ (C1<C2;N1<N2;C1=:=C2,N1=:=N2,I1@<I2),!.
 tres_mejores_dp(Estados,A) :- findnsols(3,B,(member(B,Estados),mejor_estado_dp(B,A)),Bs),length(Bs,3).
 conservar_estado_dp(Estados,A) :- \+ tres_mejores_dp(Estados,A).
 insertar_estado_dp(A,Estados,Estados) :- (memberchk(A,Estados);tres_mejores_dp(Estados,A)),!.

@@ -47,5 +47,8 @@ test(cantidad_fraccionaria_valida) :- assertion(linea_valida(_{producto:pollo,ca
 test(cantidad_no_respeta_paso,[fail]) :- linea_valida(_{producto:pollo,cantidad:0.3,fijo:false}).
 test(bebida_unidad_entera,[fail]) :- linea_valida(_{producto:agua,cantidad:0.5,fijo:false}).
 test(peso_fijo_se_respeta) :- item(pollo,1.5,true,A),item(agua,1,true,W),base(12000,[A,W],B),P=B.put(personas,3),once(evaluar(P,R)),R.alternativas=[Plan|_],assertion(Plan.costo=:=10600),member(I,Plan.productos),I.producto==pollo,assertion(I.cantidad=:=1.5).
+test(cantidad_casi_cero_rechazada,[fail]) :- linea_valida(_{producto:pollo,cantidad:0.00000001,fijo:false}).
+test(cantidad_casi_multiplo_rechazada,[fail]) :- linea_valida(_{producto:pollo,cantidad:0.2500001,fijo:false}).
+test(cantidad_cuarto_exacto_aceptada) :- assertion(linea_valida(_{producto:pollo,cantidad:0.25,fijo:false})).
 :- end_tests(plan_libre).
 :- ensure_loaded(pruebas_negociacion).

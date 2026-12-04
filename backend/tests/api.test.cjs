@@ -36,10 +36,10 @@ async function main(){
   for(const [field,value] of [['personas',1.5],['personas',null],['presupuesto',2000.5],['presupuesto',null],['maxCambios',1.5],['maxCambios',-1],['personas',0],['personas',21],['criterio','desconocido']]){
    await request('/api/pedidos/evaluar',{...p,[field]:value},400);
   }
-  for(const items of [[],[...p.items,p.items[0]],[{...p.items[0],cantidad:0}], [{...p.items[0],cantidad:0.1}], [{...p.items[0],producto:'inexistente'}]]){
+  for(const items of [[],[...p.items,p.items[0]],[{...p.items[0],cantidad:0}], [{...p.items[0],cantidad:0.1}], [{...p.items[0],cantidad:1e-8}], [{...p.items[0],cantidad:0.2500001}], [{...p.items[0],cantidad:0.24999999}], [{...p.items[0],producto:'inexistente'}]]){
    await request('/api/pedidos/evaluar',{...p,items},400);
   }
-  await request('/api/pedidos/evaluar',{...p,versionCatalogo:'vieja'},409);
+  const desactualizado=await request('/api/pedidos/evaluar',{...p,versionCatalogo:'vieja'},409);assert.match(desactualizado.data.message,/Recargá la página/);
   const g={nombre:'Paul',dieta:'vegano',gustos:{comida:'prefiere'}};
   const reparto=await request('/api/pedidos/evaluar',{...p,invitados:[g]},200);assert.equal(reparto.data.alternativas[0].asignaciones[0].nombre,'Paul');
   for(const invitados of [[g,g],[{...g,gustos:{}}],[{...g,gustos:{comida:'rechaza'}}],[{...g,nombre:''}]]){
@@ -56,6 +56,13 @@ async function main(){
   await request('/api/catalogo',{version,productos:catalogo},409,'PUT');
   await request('/api/pedidos/evaluar',p,409);
   assert.equal(JSON.parse(fs.readFileSync(archivo,'utf8'))[0].precio,1200);
+  const nuevaVersion=actualizado.response.headers.get('X-Catalogo-Version');
+  const ediciones=await Promise.all([1300,1400].map(precio=>fetch(base+'/api/catalogo',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:nuevaVersion,productos:[{...catalogo[0],precio},catalogo[1]]})})));
+  assert.deepEqual(ediciones.map(r=>r.status).sort(),[200,409],'Dos ediciones simultáneas no pueden sobrescribirse');
+  const ganadora=await ediciones.find(r=>r.status===200).json();
+  assert.deepEqual(JSON.parse(fs.readFileSync(archivo,'utf8')),ganadora);
+  assert.deepEqual(fs.readdirSync(dir).filter(n=>n.endsWith('.tmp')),[],'Quedó una escritura temporal del catálogo');
+  checks+=2;
   console.log('OK: '+checks+' verificaciones HTTP, enteros sin truncar, cantidades fraccionarias, perfiles, traza y control de versión.');
  } finally {
   if(java.exitCode===null)java.kill();

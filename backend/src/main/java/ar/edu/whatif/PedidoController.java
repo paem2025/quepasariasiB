@@ -8,6 +8,7 @@ import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 @RestController
 @RequestMapping("/api")
 public class PedidoController {
@@ -16,6 +17,7 @@ public class PedidoController {
  public record Pedido(int personas,int presupuesto,boolean sinGluten,boolean permitirQuitar,List<Item> items,List<Invitado> invitados,String versionCatalogo,String criterio,Integer maxCambios) {}
  private final ObjectMapper mapper;
  private final CatalogoService catalogos;
+ private final ReentrantLock busqueda=new ReentrantLock();
  public PedidoController(ObjectMapper mapper,CatalogoService catalogos){this.mapper=mapper;this.catalogos=catalogos;}
  @GetMapping("/salud") public Object salud(){return Map.of("estado","ok");}
  @GetMapping("/catalogo") public org.springframework.http.ResponseEntity<?> catalogo(){var lista=catalogos.leer();return org.springframework.http.ResponseEntity.ok().header("X-Catalogo-Version",catalogos.version(lista)).body(lista);}
@@ -27,7 +29,7 @@ public class PedidoController {
   if(p.criterio()!=null&&!Set.of("satisfaccion","cambios","costo").contains(p.criterio()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Criterio de comparación inválido.");
   if(p.maxCambios()!=null&&(p.maxCambios()<0))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"El máximo de cambios no puede ser negativo.");
   var catalogo=catalogos.leer();
-  if(p.versionCatalogo()!=null&&!p.versionCatalogo().equals(catalogos.version(catalogo)))throw new ResponseStatusException(HttpStatus.CONFLICT,"Los precios cambiaron. Volvé a cargar la juntada.");
+  if(p.versionCatalogo()!=null&&!p.versionCatalogo().equals(catalogos.version(catalogo)))throw new ResponseStatusException(HttpStatus.CONFLICT,"Los productos o precios cambiaron. Recargá la página y volvé a cargar la juntada.");
   Set<String> ids=new HashSet<>();Set<String> comidas=new HashSet<>();for(var producto:catalogo){ids.add(producto.id());if(producto.categoria().equals("comida"))comidas.add(producto.id());}
   Set<String> vistos=new HashSet<>();
   for(Item i:p.items())if(i==null||i.producto()==null||!ids.contains(i.producto())||!Double.isFinite(i.cantidad())||i.cantidad()<=0||i.cantidad()>30||!vistos.add(i.producto()))
@@ -35,7 +37,7 @@ public class PedidoController {
   for(Item i:p.items()){
    var producto=catalogo.stream().filter(c->c.id().equals(i.producto())).findFirst().orElseThrow();
    double unidades=i.cantidad()/producto.paso();
-   if(Math.abs(unidades-Math.rint(unidades))>0.000001)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"La cantidad debe respetar el incremento de compra del producto.");
+   if(unidades!=Math.rint(unidades))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"La cantidad debe respetar el incremento de compra del producto.");
   }
   if(p.invitados()!=null&&!p.invitados().isEmpty()){
    if(p.invitados().size()!=p.personas())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Debe haber un perfil por invitado.");
@@ -47,7 +49,8 @@ public class PedidoController {
   var entrada=mapper.valueToTree(p);((com.fasterxml.jackson.databind.node.ObjectNode)entrada).set("catalogo",mapper.valueToTree(catalogo));
   return ejecutar("evaluar",entrada);
  }
- private synchronized JsonNode ejecutar(String modo,Object pedido){
+ private JsonNode ejecutar(String modo,Object pedido){
+  if(!busqueda.tryLock())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"El motor está resolviendo otra consulta. Esperá a que termine y volvé a intentar.");
   Process process=null;Path output=null;Path error=null;
   try{
    String executable=System.getenv().getOrDefault("PROLOG_EXECUTABLE","swipl");
@@ -62,9 +65,37 @@ public class PedidoController {
     if(detalle.contains("Time limit"))throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"La búsqueda superó el tiempo disponible. Probá con menos productos.");
     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico no pudo evaluar el pedido.");
    }
-   return mapper.readTree(Files.readString(output,StandardCharsets.UTF_8));
+   JsonNode resultado;
+   try{resultado=mapper.readerFor(JsonNode.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(Files.readString(output,StandardCharsets.UTF_8));}
+   catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico devolvió una respuesta inválida.",e);}
+   if(resultado==null||!resultado.isObject()||!resultado.path("alternativas").isArray()||!resultado.path("productos").isArray()||!resultado.path("costo").isNumber()||!resultado.path("posible").isBoolean())
+    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico devolvió una respuesta incompleta.");
+   return resultado;
   }catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Revisá SWI-Prolog y PROLOG_EXECUTABLE.",e);}
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Consulta interrumpida.",e);}
-  finally{if(process!=null&&process.isAlive())process.destroyForcibly();for(Path p:Arrays.asList(output,error))if(p!=null)try{Files.deleteIfExists(p);}catch(java.io.IOException ignored){}}
+  finally{
+   try{
+    if(process!=null&&process.isAlive()){
+     process.destroyForcibly();
+     try{process.waitFor(2,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+    }
+    if(process!=null){
+     try{process.getInputStream().close();}catch(java.io.IOException ignored){}
+     try{process.getErrorStream().close();}catch(java.io.IOException ignored){}
+     try{process.getOutputStream().close();}catch(java.io.IOException ignored){}
+    }
+    for(Path p:Arrays.asList(output,error))if(p!=null)eliminarTemporal(p);
+   }finally{busqueda.unlock();}
+  }
+ }
+ private void eliminarTemporal(Path archivo){
+  // En Windows, los handles del proceso pueden tardar brevemente en liberarse.
+  for(int intento=0;intento<10;intento++){
+   try{Files.deleteIfExists(archivo);return;}
+   catch(java.io.IOException e){
+    if(intento==9){archivo.toFile().deleteOnExit();System.getLogger(PedidoController.class.getName()).log(System.Logger.Level.WARNING,"No se pudo eliminar un archivo temporal del motor.",e);return;}
+    try{Thread.sleep(50);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();archivo.toFile().deleteOnExit();return;}
+   }
+  }
  }
 }

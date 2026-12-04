@@ -153,7 +153,7 @@ no son cotizaciones automáticas.
 Las garantías se refieren al catálogo y cantidades generadas por el modelo. Con perfiles
 se combinan comidas con sus cantidades originales y cantidades que cubren entre cero y
 el número de invitados, redondeadas al paso de compra. Se busca un reparto compatible
-que optimice primeras preferencias.
+que optimice primeras preferencias. Una comida original sobrante puede conservarse aunque nadie la elija, siempre que respete las condiciones globales; no se asigna a quienes la rechazan ni se agregan cantidades nuevas de una comida que nadie acepta.
 
 Sin perfiles se sustituyen líneas dentro de su categoría conservando porciones o
 completando un déficit. Bebidas y postres siguen este espacio por líneas; no se exploran
@@ -166,7 +166,7 @@ producto hasta 30, tanto al cargar como en las compras propuestas, ajustadas al 
 $1 y $1.000.000 y rendimiento de hasta 30 porciones por unidad. Se modela stock ilimitado.
 
 La consulta lógica completa tiene 45 segundos de límite; la API espera hasta 50 segundos
-al proceso. Si la búsqueda principal excede su tiempo, devuelve HTTP 504 sin afirmar
+al proceso. La API admite una consulta del motor a la vez; una segunda recibe HTTP 429 con un mensaje para reintentar, sin quedar en una cola indefinida. Si la búsqueda principal excede su tiempo, devuelve HTTP 504 sin afirmar
 inexistencia ni optimalidad de una búsqueda incompleta. Veinte asistentes es un límite
 de entrada, no una garantía de resolución para cualquier combinación.
 
@@ -212,7 +212,7 @@ reparaciones, preferencias, cobertura y trazas. Algunas pruebas son parametrizad
 el total de declaraciones no equivale al total de casos ejecutados. Los informes
 históricos de `documentacion/` no sustituyen una prueba de la versión actual.
 
-Desde `backend/`, ejecutar `mvn package` y `node tests/api.test.cjs`. La prueba de API
+Desde `backend/`, ejecutar `mvn package`, `node tests/api.test.cjs` y `node tests/proceso.test.cjs`. Esta última comprueba concurrencia, respuestas inválidas, limpieza y recuperación después de un timeout real de 50 segundos. La prueba de API
 usa un servidor y un catálogo temporales; permite indicar `JAVA_HOME` y
 `PROLOG_EXECUTABLE`. Desde `frontend/`:
 
@@ -222,12 +222,16 @@ node tests/ui-regresiones.test.cjs
 node tests/detalle-acuerdo.test.cjs
 node tests/variedad.test.cjs
 node tests/variedad-api.test.cjs
+npm run test:optimizer
+npm run test:integration
 ```
 
 La variedad se comprueba con catálogos sintéticos: veinte invitados, veinte comidas,
 más de cuarenta productos y más de doce líneas. La prueba de variedad por API levanta
 su propio backend y catálogo temporal. Requiere el JAR compilado y las rutas de Java
 y SWI-Prolog indicadas en ese script. No reemplaza los productos del usuario.
+
+`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta siete suites, incluidos los escenarios de veinte invitados, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
 
 Con backend y frontend activos, las pruebas de flujo usan un DOM simulado contra la API
 real; requieren los productos de referencia que usan sus casos:
