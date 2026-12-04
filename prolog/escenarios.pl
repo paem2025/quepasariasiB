@@ -25,5 +25,6 @@ evaluar(P,R) :- traza_iniciar,traza_reset,retractall(cache_personal_fd(_,_)),
  traza_fase('cobertura_parcial/4','Si no alcanza, calcular la mejor cobertura parcial',cobertura_parcial(P,Datos,Cobertura,EstadoCobertura)),
  (Siguiente==null->ExtraTraza=Datos.ampliacion;ExtraTraza=Siguiente),
  traza_resultado(P,Items,Costo,Problemas,Datos,Cobertura,ExtraTraza,Traza),
- traza_resultado(TrazaTecnica),
+ traza_resultado(TecnicaBase),traza_conclusion(P,Cantidad,Cobertura,EstadoCobertura,EstadoMejora,Conclusion),
+ TrazaTecnica=TecnicaBase.put(conclusion,Conclusion),
  R=Datos.put(_{coberturaParcial:Cobertura,coberturaEstado:EstadoCobertura,siguienteOpcion:Siguiente,mejoraPresupuestoEstado:EstadoMejora,posible:Posible,costo:Costo,productos:Items,problemas:Problemas,cantidadMostrada:Cantidad,criterio:Criterio,traza:Traza,trazaTecnica:TrazaTecnica}).

@@ -74,7 +74,12 @@ resolver_personal(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
  (cache_personal_fd(Key,Resultado)->true;
   (resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,A)->Resultado=si(A);Resultado=no),assertz(cache_personal_fd(Key,Resultado))),Resultado=si(Plan).
 resolver_personal_sin_cache_fd(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :- format(string(T),'Modelo CLP(FD): plantear variables y restricciones con ~w, criterio ~w',[Cs,Modo]),
- traza_fase('resolver_personal_fd/7',T,resolver_personal_fd_(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan)).
+ findall(Nombre,(member(G,P.invitados),Nombre=G.nombre),Nombres),maplist(term_string,Cs,Condiciones),
+ (memberchk(presupuesto,Cs)->PresupuestoActivo=true;PresupuestoActivo=false),length(Excluidas,NumeroExcluidas),
+ (memberchk(max_cambios,Cs)->limite_cambios(P,MaxUsuario),MaxEfectivo is min(MaxCambios,MaxUsuario);MaxEfectivo=MaxCambios),
+ Contexto=_{personas:P.personas,presupuesto:P.presupuesto,presupuestoActivo:PresupuestoActivo,invitados:Nombres,criterio:Modo,condiciones:Condiciones,
+ maxCambios:MaxEfectivo,minPrimerasOpciones:MinSatis,comprasExcluidas:NumeroExcluidas},
+ traza_fase('resolver_personal_fd_/7',T,_{contexto:Contexto},resolver_personal_fd_(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan)).
 resolver_personal_fd_(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :-
  modelo_personal_fd(P,Cs,Excluidas,MaxCambios,MinSatis,modelo(Ids,Us,Vars,Satis,Cambios,Costo,Decision)),
  traza_solver(Modo),objetivos_fd(Modo,Satis,Cambios,Costo,Objetivos),optimizar_objetivos_fd(Objetivos,Decision),una_solucion_fd(Decision),
