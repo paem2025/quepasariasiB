@@ -32,3 +32,4 @@ clasificacion(Id,D) :- (tipo_dieta(Id,Dato)->D=Dato;D=sin_clasificar).
 catalogo(Lista) :- findall(_{id:Id,nombre:Nombre,categoria:Cat,precio:Precio,porciones:S,unidad:U,sinGluten:G,alcohol:A,dieta:D,paso:Paso},(producto(Id,Nombre,Cat,Precio,S,U,G),clasificacion(Id,D),paso(Id,Paso),(alcoholico(Id)->A=true;A=false)),Lista).
 cargar_catalogo(Lista) :- retractall(producto(_,_,_,_,_,_,_)),retractall(alcoholico(_)),retractall(tipo_dieta(_,_)),retractall(paso_compra(_,_)),maplist(cargar_producto,Lista).
 cargar_producto(P) :- assertz(producto(P.id,P.nombre,P.categoria,P.precio,P.porciones,P.unidad,P.sinGluten)),(get_dict(paso,P,Paso)->assertz(paso_compra(P.id,Paso));true),(get_dict(dieta,P,D)->assertz(tipo_dieta(P.id,D));true),(P.alcohol==true->assertz(alcoholico(P.id));true).
+total_productos(N) :- aggregate_all(count,producto(_,_,_,_,_,_,_),N).

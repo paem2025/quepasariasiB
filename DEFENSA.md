@@ -1,47 +1,139 @@
-# Guía de defensa de la negociación grupal
+# Guía de defensa de ¿Qué pasaría si…?
+
+## Idea y relación con la propuesta
+
+El sistema ayuda a un grupo a pasar de la compra que quería hacer a una compra posible
+con el dinero disponible, respetando gustos y condiciones alimentarias. El resultado
+explica qué se compra, cuánto cuesta, qué recibe cada persona y qué cambió.
+
+La preentrega hasta 3.5 se conserva como documento entregado. La defensa debe mostrar
+cómo se cumplen sus objetivos y distinguir las ampliaciones posteriores: mayor variedad
+de productos, ejemplos precargados y explicación visual de resultados. La cobertura
+parcial forma parte del alcance propuesto en la preentrega.
+El máximo de asistentes sigue siendo veinte. Ampliar variedad no garantiza resolver
+cualquier catálogo en un tiempo fijo.
 
 ## Qué se resuelve en Prolog
-Compras y cantidades, reparto compatible, condiciones de cada consulta, ranking,
-conflictos mínimos por inclusión, revisiones mínimas y comparación no dominada.
-React presenta los controles y Java valida y conecta; no deciden las soluciones.
 
-## Cómo demostrar la ampliación
-1. Usar el ejemplo de negociación: asado y gaseosas fijos para seis, $19.000.
-2. Mostrar el diagnóstico y sus comprobaciones. El núcleo no necesariamente incluye
-   todas las condiciones y retirar solo una de sus condiciones puede no resolver
-   otra incompatibilidad de la consulta completa.
-3. Mostrar que la revisión requiere liberar dos condiciones, no una.
-4. Autorizar y volver a consultar. Se recupera una compra de $18.200.
-5. Recuperar la consulta anterior en el historial; se restauran sus bloqueos.
-6. Mostrar el presupuesto mínimo de $42.000 si no se libera ninguno.
-7. Con otra vaquita, comparar prioridad costo, cambios y satisfacción, y desplegar
-   acuerdos no dominados para explicar los intercambios.
-8. Probar dietas mezcladas. Las condiciones alimentarias nunca se negocian.
+Prolog decide compras, cantidades, repartos compatibles y orden de las alternativas.
+También consulta factibilidad para explicar conflictos, proponer revisiones y calcular
+presupuesto adicional. React presenta los datos; Java valida el pedido y conecta con
+el proceso lógico mediante JSON.
 
-## Distinciones que hay que poder explicar
-- Conflicto mínimo por inclusión: no sobra ninguna de sus condiciones; puede haber
-  otro núcleo diferente o más pequeño.
-- Revisión mínima de condiciones: menor número de bloqueos o límites a liberar.
-- Mínimo de productos cambiados: menor número de productos con total diferente
-  respecto del acuerdo. Sustituir uno por otro implica dos productos.
-- Presupuesto mínimo: menos dinero manteniendo las otras condiciones, calculado
-  en centavos. No necesariamente satisface tantas preferencias como otro acuerdo.
-- Acuerdo no dominado: mejorar una métrica implica empeorar otra frente a los planes
-  del espacio modelado. Se agrupan compras con métricas iguales y se muestra una
-  selección si hay más de doce perfiles de acuerdo.
+Los datos describen productos, rendimientos, precios, preferencias y dietas. Las reglas
+expresan compatibilidad y las condiciones de una compra válida. CLP(FD) relaciona
+cantidades, capacidades, asignaciones, costo, cambios y satisfacción. Las consultas
+buscan valores que cumplan esas relaciones y optimizan según una prioridad explícita.
 
-## Garantías y límites
-Las pruebas verifican el diagnóstico retirando cada condición del núcleo, comprueban
-que no existe una revisión con menos condiciones liberadas y comparan la frontera
-con todos los planes de los casos de prueba. Hay 65 pruebas de Prolog y una prueba
-integrada del flujo React en un DOM simulado contra la API.
-No se promete resolver toda compra real: catálogo y espacio de cantidades son finitos.
-Una búsqueda que supera 45 segundos termina con error; no se presenta como prueba de
-imposibilidad ni como mínimo verificado. Las dietas individuales cubren comida principal.
-No se certifica seguridad alimentaria ni se usan precios automáticos de comercios.
+## Preparar una demostración reproducible
 
-## Recursos académicos
-Hechos, reglas, listas, unificación, backtracking, restricciones CLP(FD), generación
-finita, orden lexicográfico, consultas de factibilidad y dominancia entre métricas.
-El núcleo mínimo se calcula por eliminación, no por una implementación de QuickXplain.
-Confirmar con la docente los recursos permitidos y entender cada regla antes de entregar.
+Antes de la clase, ensayar con el catálogo que se usará y conservar una copia. Los
+precios y rendimientos son editables: los importes de capturas o informes históricos
+no deben presentarse como resultados inevitables del programa actual.
+
+1. Cargar **Tres amigos, distintos gustos**. Mostrar nombres, preferencias y compra
+   original; explicar que el catálogo puede editarse y admite nuevos productos.
+2. Consultar con suficiente dinero. Abrir el acuerdo y responder: qué compramos,
+   cuánto gastamos, quién come cada cosa y cuántos reciben una primera opción.
+3. Bajar la vaquita. Mostrar qué se cambia y cuánto queda disponible. Las condiciones
+   obligatorias deben mantenerse incluso cuando eso impida encontrar solución.
+4. Cambiar la prioridad entre satisfacción, costo y cambios. Explicar la elección y
+   sus desempates: una recomendación depende del criterio, no de una idea ambigua de
+   «la mejor compra».
+5. Cargar **Una mesa para todos** para mostrar dietas vegetarianas y veganas. Un
+   alimento aceptado por gusto puede seguir siendo incompatible con la dieta.
+6. Usar **El asado no se toca** con poca plata. Mostrar el diagnóstico, las condiciones
+   negociables y, si hay una revisión, autorizarla y ejecutar una nueva consulta.
+7. Mostrar una propuesta de más presupuesto o una cobertura parcial en un caso
+   ensayado que las produzca. Explicar qué condiciones conserva cada escenario.
+8. Recuperar una consulta del historial y comprobar que restaura sus condiciones.
+9. Cargar **La juntada de veinte** y mostrar un caso previamente verificado con esos
+   datos. No presentar ese ejemplo como prueba de rendimiento para cualquier catálogo.
+
+Los ejemplos usan los precios actuales. Una vaquita baja sugerida no implica por sí
+sola inviabilidad; una alta tampoco corrige dietas incompatibles o bloqueos imposibles.
+
+## Mostrar código relacionado con la pantalla
+
+Conviene preparar una explicación corta de estos lugares:
+
+- `prolog/catalogo.pl`: hechos del catálogo de referencia y carga de los datos JSON.
+- `prolog/preferencias.pl`: una regla de compatibilidad alimentaria y preferencias.
+- `prolog/personal_fd.pl`: una restricción que vincule porciones con asignaciones o
+  costo con presupuesto; explicar qué relación expresa y sus variables.
+- `prolog/negociacion.pl`: prioridad, diagnóstico y revisión de condiciones.
+
+Relacionar el código con un invitado y un producto del caso mostrado. Por ejemplo:
+«Esta persona es vegana. Esta comida no tiene clasificación vegana, así que no puede
+asignársela aunque sea barata. La compra también tiene que proporcionar suficientes
+porciones y respetar el presupuesto».
+
+La programación declarativa está en expresar esas relaciones y restricciones. La
+aplicación completa también incluye validación, interfaz y coordinación imperativa;
+no hace falta afirmar que todo el programa está escrito de manera declarativa.
+
+## Qué significa cada garantía
+
+- **Preferencia y restricción:** aceptar una comida permite negociar el gusto;
+  rechazarla o tener una dieta incompatible impide asignarla.
+- **Conflicto mínimo por inclusión:** no sobra ninguna condición del núcleo encontrado.
+  Puede haber otros núcleos, incluso más pequeños. Retirar una condición de ese núcleo
+  no garantiza resolver otros conflictos de la consulta completa.
+- **Revisión mínima de condiciones:** menor número de condiciones negociables que hay
+  que liberar, manteniendo la vaquita. No equivale a menos productos cambiados.
+- **Producto modificado:** aparece con una cantidad total diferente del acuerdo original.
+  Sustituir un producto por otro implica dos modificaciones.
+- **Presupuesto mínimo:** menor costo manteniendo las demás condiciones en el espacio
+  modelado. El presupuesto entero para reconsultar puede redondearse hacia arriba.
+- **Comparación:** en casos pequeños la frontera es completa; en casos grandes se indica
+  que es una selección. No se atribuye dominancia global a toda compra de esa selección.
+- **Cobertura parcial:** escenario con menos asistentes cubiertos, identificados en el
+  resultado. No es una solución completa para los invitados originales.
+- **Tiempo agotado:** significa que la búsqueda no concluyó, no que sea imposible.
+
+## Cómo explicar el cerebro y el registro técnico
+
+**Así piensa Prolog** reproduce una selección de compras efectivamente calculadas,
+el acuerdo original y la conclusión. La animación comienza después de recibir la
+respuesta; no es una transmisión del backtracking ni enumera cada intento interno.
+
+**Ver qué pasa por detrás** muestra eventos instrumentados: fases, comprobaciones,
+cotas de optimización y tiempos. El registro guarda hasta 600 eventos y comunica los
+omitidos. Sus contadores miden las operaciones instrumentadas, no todas las posibles
+combinaciones del problema. Ambas vistas ayudan a explicar el motor, pero no reemplazan
+las reglas y restricciones que se deben defender.
+
+## Validación y límites que debemos poder sostener
+
+Las suites de Prolog verifican compras, asignaciones, dietas, cambios, bloqueos,
+diagnósticos, reparaciones y trazas. Casos pequeños comparan la optimización con una
+enumeración exhaustiva independiente. Hay pruebas de veinte invitados, variedad ampliada,
+contratos de API e interacción React. Los comandos están en `README.md`.
+
+Presentar el resultado de la ejecución actual, no solo el número de pruebas ni un
+informe histórico. Algunas pruebas son parametrizadas. Compilar no demuestra por sí
+solo corrección del razonamiento; una prueba de DOM tampoco sustituye revisar la
+presentación en navegador.
+
+Las garantías se refieren al espacio de compras modelado: no se exploran todas las
+mezclas posibles del mundo real, se supone stock ilimitado y las bebidas, postres y
+extras tienen reglas grupales. Las dietas individuales se aplican a la comida principal.
+No hay cotizaciones automáticas ni certificación de seguridad alimentaria.
+
+La búsqueda principal tiene 45 segundos; si se exceden se informa un error sin concluir
+inexistencia. Las mejoras y algunas comparaciones adicionales tienen límites propios
+que se comunican en la respuesta. Veinte personas es un máximo admitido, no una promesa
+de resolver cualquier combinación arbitraria de precios, productos y perfiles.
+
+## Antecedentes y aporte propio
+
+Retomar las referencias del estado del arte de la preentrega y explicar qué problema
+aborda cada una. El aporte a demostrar es la integración de presupuesto, preferencias,
+reparto individual y negociación explicada respecto de un acuerdo original.
+No afirmar que se inventaron los algoritmos generales de restricciones u optimización.
+
+Los recursos académicos usados incluyen hechos, reglas, listas, unificación,
+backtracking, restricciones CLP(FD), orden lexicográfico y consultas de factibilidad.
+El núcleo mínimo se calcula por eliminación; no se presenta como una implementación
+de QuickXplain. Cada integrante debe poder explicar las reglas que muestra y los
+límites de los resultados.

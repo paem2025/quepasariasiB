@@ -28,10 +28,11 @@ respeta_opcionales(P,Items,Cs) :-
 cambios_del_plan(P,Items,N,Textos) :-
  findall(Id,(member(L,P.items),Id=L.producto),Antes),findall(Id,(member(I,Items),Id=I.producto),Despues),append(Antes,Despues,Todos),sort(Todos,Ids),
  findall(T,(member(Id,Ids),cantidad_producto(Id,P.items,Q0),cantidad_producto(Id,Items,Q1),Q0=\=Q1,producto(Id,Nombre,_,_,_,U,_),format(string(T),'~w: de ~g a ~g ~w.',[Nombre,Q0,Q1,U])),Textos),length(Textos,N).
+:- ensure_loaded(traza).
 :- ensure_loaded(personal_fd).
 :- ensure_loaded(grupal_dp).
 plan_admisible(P,Cs,Plan) :- \+usa_gustos(P),usa_motor_fd(P),!,recolectar_grupal_dp(P,Cs,Planes),member(Plan,Planes).
-plan_admisible(P,Cs,Plan) :- usa_motor_fd(P),!,resolver_personal(P,Cs,ninguno,[],40,0,Plan).
+plan_admisible(P,Cs,Plan) :- usa_motor_fd(P),!,resolver_personal(P,Cs,ninguno,[],sin_limite,0,Plan).
 plan_admisible(P,Cs,Plan) :-
  preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,Limite),
  (usa_gustos(P)->construir_personal(B,Limite,Raw,Costo,_,_,Asig,Satis)
@@ -100,29 +101,35 @@ minimo_centavos(P,Cs,Lo,Hi,Min) :- Mid is (Lo+Hi)//2,Monto is Mid/100,Pm=P.put(p
  LoP is Lo/100,HiP is Hi/100,format(string(TB),'Búsqueda binaria: el mínimo está entre $~2f y $~2f. Pruebo $~2f.',[LoP,HiP,Monto]),traza_info('minimo_centavos/5',TB),
  (factible(Pm,[presupuesto|Cs])->minimo_centavos(P,Cs,Lo,Mid,Min);minimo_centavos(P,Cs,Mid,Hi,Min)).
 ampliacion_minima(P,Cs,Extra) :- usa_motor_fd(P),!,delete(Cs,presupuesto,SinPresupuesto),
- (resolver_personal(P,SinPresupuesto,costo,[],40,0,Plan)->Monto=Plan.costo,Aumento is max(0,round((Monto-P.presupuesto)*100)/100),Necesario is ceiling(Monto),Extra=Plan.put(_{aumento:Aumento,presupuestoNecesario:Necesario,minimoPresupuesto:true});Extra=null).
+ (resolver_personal(P,SinPresupuesto,costo,[],sin_limite,0,Plan)->Monto=Plan.costo,Necesario is ceiling(Monto),Aumento is max(0,Necesario-P.presupuesto),Extra=Plan.put(_{aumento:Aumento,presupuestoNecesario:Necesario,minimoPresupuesto:true});Extra=null).
 ampliacion_minima(P,Cs,Extra) :- delete(Cs,presupuesto,SinPresupuesto),
  (once(plan_admisible(P,SinPresupuesto,Testigo))->Hi is ceiling(Testigo.costo*100),minimo_centavos(P,SinPresupuesto,0,Hi,Centavos),Monto is Centavos/100,Pm=P.put(presupuesto,Monto),
-  once(plan_admisible(Pm,[presupuesto|SinPresupuesto],Plan)),Aumento is max(0,round((Monto-P.presupuesto)*100)/100),Necesario is ceiling(Monto),
+  once(plan_admisible(Pm,[presupuesto|SinPresupuesto],Plan)),Necesario is ceiling(Monto),Aumento is max(0,Necesario-P.presupuesto),
   Extra=Plan.put(_{aumento:Aumento,presupuestoNecesario:Necesario,minimoPresupuesto:true})
  ;Extra=null).
 recolectar_informe_fd(P,Cs,Todos,F,TotalF,true) :- \+usa_gustos(P),usa_motor_fd(P),!,recolectar_grupal_dp(P,Cs,Todos),frontera(Todos,F),length(F,TotalF).
 recolectar_informe_fd(P,Cs,Todos,F,TotalF,Completa) :-
  (usa_motor_fd(P),comparacion_muestral_fd(P)->modo(P,Modo),tres_personales_fd(3,P,Cs,Modo,[],Top),
-  (Top=[]->Todos=[],F=[],TotalF=0,Completa=true;representantes_fd(P,Cs,Puntos),append(Top,Puntos,Raw),unir_compras_fd(Raw,Todos),frontera(Puntos,F),TotalF=null,Completa=false)
+  (Top=[]->Todos=[],F=[],TotalF=0,Completa=true;representantes_fd(P,Cs,Puntos),append(Top,Puntos,Raw),unir_compras_fd(Raw,Todos),frontera(Raw,F),TotalF=null,Completa=false)
  ;recolectar(P,Cs,Todos),frontera(Todos,F),length(F,TotalF),Completa=true).
-negociar(P,Todos,Datos) :- condiciones(P,Cs),motor_nombre(P,Motor),format(string(TC),'Condiciones negociables de esta consulta: ~w.',[Cs]),traza_info('condiciones/2',TC),
+% Una muestra no demuestra el minimo global. Solo lo informamos si la
+% comparacion termino, el criterio ya lo optimizo, o encontramos cero cambios.
+minimo_cambios_comprobado(P,Todos,Completa,Min) :-
+ ordenar_planes(cambios,Todos,Ordenados),
+ (Ordenados=[A|_],(A.cambios=:=0;Completa==true;modo(P,cambios);nb_current(wif_comparacion_tiempo,false))
+ ->Min=A.cambios;Min=null).
+negociar(P,Todos,Datos) :- nb_setval(wif_comparacion_tiempo,false),condiciones(P,Cs),motor_nombre(P,Motor),format(string(TC),'Condiciones negociables de esta consulta: ~w.',[Cs]),traza_info('condiciones/2',TC),
  traza_evento(info,'usa_motor_fd/1',Motor,info,_{motor:Motor}),
- traza_fase('recolectar/3','Generar todos los planes admisibles y su frontera de Pareto',(recolectar_informe_fd(P,Cs,Todos,F,TotalF,ComparacionCompleta),length(Todos,NT),length(F,NF),
-  format(string(TR),'Se encontraron ~d planes válidos; ~d no están dominados por ningún otro.',[NT,NF]),traza_info('frontera/2',TR))),
+ traza_fase('recolectar/3','Buscar planes admisibles y comparar los encontrados',(traza_recolectar(P,Cs,Todos,F,TotalF,ComparacionCompleta),length(Todos,NT),length(F,NF),
+  (ComparacionCompleta==true->Alcance='Comparación completa';Alcance='Selección parcial de planes'),format(string(TR),'~w: se compararon ~d planes válidos; ~d no están dominados por otro de los planes comparados.',[Alcance,NT,NF]),traza_info('frontera/2',TR))),
  modo(P,Modo),format(string(TO),'Ordenar los planes por criterio ~w (orden lexicográfico con keysort/2).',[Modo]),
  traza_fase('ordenar_planes/3',TO,(ordenar_planes(Modo,Todos,Ordenados),primeros(3,Ordenados,Mejores))),
- ordenar_planes(cambios,Todos,PorCambios),(PorCambios=[MinPlan|_]->MinCambios=MinPlan.cambios;MinCambios=null),
+ minimo_cambios_comprobado(P,Todos,ComparacionCompleta,MinCambios),
  muestra_frontera(F,Muestra),(usa_motor_fd(P)->Total=null;length(Todos,Total)),
  traza_fase('diagnosticar/5','Diagnosticar: si no hay plan, buscar el núcleo mínimo del conflicto',diagnosticar(P,Cs,Todos,Diagnostico,BasePosible)),
  (Todos=[],BasePosible==true->traza_fase('reparaciones/3','Buscar la menor cantidad de condiciones a liberar',reparaciones(P,Cs,Reparaciones)),
   traza_fase('ampliacion_minima/3','Calcular la vaquita mínima manteniendo las demás condiciones',ampliacion_minima(P,Cs,Ampliacion))
  ;Reparaciones=[],Ampliacion=null),
  maplist(condicion_json(P),Cs,Condiciones),
- Datos=_{alternativas:Mejores,pareto:Muestra,totalPareto:TotalF,totalPlanes:Total,minimoCambios:MinCambios,diagnostico:Diagnostico,reparaciones:Reparaciones,ampliacion:Ampliacion,condiciones:Condiciones,criterioSeleccion:Modo,busquedaCompleta:true,comparacionCompleta:ComparacionCompleta}.
-opciones_negociacion_validas(P) :- modo(P,M),memberchk(M,[satisfaccion,cambios,costo]),limite_cambios(P,C),(C==ninguno->true;integer(C),between(0,40,C)).
+ nb_getval(wif_comparacion_tiempo,ComparacionLimitada),Datos=_{comparacionTiempoAgotado:ComparacionLimitada,alternativas:Mejores,pareto:Muestra,totalPareto:TotalF,totalPlanes:Total,minimoCambios:MinCambios,diagnostico:Diagnostico,reparaciones:Reparaciones,ampliacion:Ampliacion,condiciones:Condiciones,criterioSeleccion:Modo,busquedaCompleta:true,comparacionCompleta:ComparacionCompleta}.
+opciones_negociacion_validas(P) :- modo(P,M),memberchk(M,[satisfaccion,cambios,costo]),limite_cambios(P,C),(C==ninguno->true;integer(C),C>=0).

@@ -18,7 +18,7 @@ combinar_estado_dp(L,Max,estado(C1,N1,I1),estado(C2,N2,I2),estado(C,N,Items)) :-
 combinar_categorias_dp([],_,_,Estados,Estados).
 combinar_categorias_dp([Categoria|Categorias],L,Max,Prev,Estados) :- findall(E,(member(A,Prev),member(B,Categoria),combinar_estado_dp(L,Max,A,B,E)),Raw),foldl(insertar_estado_dp,Raw,[],Next),Next\=[],combinar_categorias_dp(Categorias,L,Max,Next,Estados).
 plan_estado_dp(P,estado(C,N,Items),Plan) :- agrupar(Items,Productos),cambios_del_plan(P,Productos,N,T),Plan=plan{costo:C,cambios:N,productos:Productos,explicaciones:T,asignaciones:[],preferenciasCumplidas:0}.
-recolectar_grupal_dp(P,Cs,Planes) :- preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,L),(memberchk(max_cambios,Cs)->limite_cambios(P,Max);Max=40),
+recolectar_grupal_dp(P,Cs,Planes) :- preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,L),(memberchk(max_cambios,Cs)->limite_cambios(P,Max);total_productos(Max)),
  maplist(estados_categoria_dp(P,B,Cs,L),[comida,bebida,postre,extra],Categorias),
  (combinar_categorias_dp(Categorias,L,Max,[estado(0,0,[])],Estados)->maplist(plan_estado_dp(P),Estados,Planes);Planes=[]).
 resolver_grupal_dp(P,Cs,Modo,Excluidas,MaxCambios,MinSatis,Plan) :- MinSatis=<0,recolectar_grupal_dp(P,Cs,Raw),include(estado_admisible_dp(MaxCambios,Excluidas),Raw,Posibles),

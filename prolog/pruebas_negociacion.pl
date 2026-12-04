@@ -24,7 +24,30 @@ test(maximo_negativo,[fail]) :- base(50000,B),P=B.put(maxCambios,-1),pedido_vali
 test(opciones_null_compatibles) :- base(50000,B),P=B.put(_{criterio:null,maxCambios:null}),assertion(pedido_valido(P)).
 test(monotonia_condiciones) :- fijos(45000,P),condiciones(P,Cs),assertion(factible(P,Cs)),forall(select(_,Cs,Menos),assertion(factible(P,Menos))).
 test(cantidades_canonicas) :- materializar(asado,1,A,_),materializar(asado,1.0,B,_),assertion(A==B).
-test(presupuesto_minimo_centavos,[setup((assertz(user:producto(centavos_test,'Comida test',comida,5001,4,kg,true)),assertz(user:paso_compra(centavos_test,0.25)))),cleanup((retractall(user:producto(centavos_test,_,_,_,_,_,_)),retractall(user:paso_compra(centavos_test,_))))]) :- P=_{personas:1,presupuesto:1000,sinGluten:false,permitirQuitar:true,items:[_{producto:centavos_test,cantidad:1,fijo:false},_{producto:agua,cantidad:1,fijo:true}],invitados:[_{nombre:ana,gustos:_{centavos_test:prefiere}}]},once(evaluar(P,R)),assertion(R.ampliacion.costo=:=2850.25),assertion(R.ampliacion.presupuestoNecesario=:=2851),assertion(R.ampliacion.aumento=:=1850.25).
+test(presupuesto_minimo_centavos,[setup((assertz(user:producto(centavos_test,'Comida test',comida,5001,4,kg,true)),assertz(user:paso_compra(centavos_test,0.25)))),cleanup((retractall(user:producto(centavos_test,_,_,_,_,_,_)),retractall(user:paso_compra(centavos_test,_))))]) :- P=_{personas:1,presupuesto:1000,sinGluten:false,permitirQuitar:true,items:[_{producto:centavos_test,cantidad:1,fijo:false},_{producto:agua,cantidad:1,fijo:true}],invitados:[_{nombre:ana,gustos:_{centavos_test:prefiere}}]},once(evaluar(P,R)),assertion(R.ampliacion.costo=:=2850.25),assertion(R.ampliacion.presupuestoNecesario=:=2851),assertion(R.ampliacion.aumento=:=1851),assertion(R.ampliacion.presupuestoNecesario=:=P.presupuesto+R.ampliacion.aumento).
 test(conflicto_opcionales) :- P=_{personas:2,presupuesto:8000,sinGluten:false,permitirQuitar:false,items:[_{producto:pollo,cantidad:1,fijo:true},_{producto:agua,cantidad:1,fijo:true},_{producto:helado,cantidad:1,fijo:false}]},once(evaluar(P,R)),assertion(R.alternativas==[]),member(A,R.reparaciones),member(C,A.condiciones),C.tipo==opcionales,assertion(A.plan.costo=<8000).
 test(minimo_cambios_con_gustos) :- P=_{personas:2,presupuesto:30000,sinGluten:false,permitirQuitar:true,criterio:cambios,items:[_{producto:pollo,cantidad:1,fijo:false},_{producto:agua,cantidad:1,fijo:true}],invitados:[_{nombre:ana,asado:prefiere,pollo:acepta,choripan:rechaza},_{nombre:juan,asado:prefiere,pollo:acepta,choripan:rechaza}]},once(evaluar(P,R)),R.alternativas=[A|_],assertion(A.cambios=:=0),assertion(A.preferenciasCumplidas=:=0),P2=P.put(criterio,satisfaccion),once(evaluar(P2,R2)),R2.alternativas=[B|_],assertion(B.preferenciasCumplidas=:=2),assertion(B.cambios=:=1).
+test(muestra_incompleta_no_afirma_minimo,[setup(nb_setval(wif_comparacion_tiempo,true)),cleanup(nb_setval(wif_comparacion_tiempo,false))]) :-
+ P=_{criterio:satisfaccion},A=_{cambios:2,costo:100,preferenciasCumplidas:1,productos:[]},
+ minimo_cambios_comprobado(P,[A],false,Min),assertion(Min==null).
+test(criterio_cambios_certifica_minimo_aun_sin_comparacion,[setup(nb_setval(wif_comparacion_tiempo,true)),cleanup(nb_setval(wif_comparacion_tiempo,false))]) :-
+ P=_{criterio:cambios},A=_{cambios:2,costo:100,preferenciasCumplidas:1,productos:[]},
+ minimo_cambios_comprobado(P,[A],false,Min),assertion(Min=:=2).
+test(cero_cambios_certifica_minimo_aun_sin_comparacion,[setup(nb_setval(wif_comparacion_tiempo,true)),cleanup(nb_setval(wif_comparacion_tiempo,false))]) :-
+ P=_{criterio:satisfaccion},A=_{cambios:0,costo:100,preferenciasCumplidas:1,productos:[]},
+ minimo_cambios_comprobado(P,[A],false,Min),assertion(Min=:=0).
+pedido_limite_agregado(P) :- P=_{personas:20,presupuesto:1000000,sinGluten:false,permitirQuitar:true,criterio:costo,
+ items:[_{producto:pollo,cantidad:10,fijo:true},_{producto:agua,cantidad:30,fijo:false},_{producto:gaseosa,cantidad:30,fijo:false}]}.
+mejor_con_limite(generar,P,A) :- assertion(\+usa_motor_fd(P)),condiciones(P,Cs),findall(X,plan_admisible(P,Cs,X),Planes),ordenar_planes(costo,Planes,[A|_]).
+mejor_con_limite(dp,P,A) :- condiciones(P,Cs),resolver_grupal_dp(P,Cs,costo,[],20,0,A).
+mejor_con_limite(fd,P0,A) :- length(Gs,20),maplist(=(_{nombre:invitado,gustos:_{pollo:prefiere}}),Gs),P=P0.put(invitados,Gs),condiciones(P,Cs),resolver_personal(P,Cs,costo,[],sin_limite,0,A).
+test(reemplazo_no_genera_sesenta_unidades) :-
+ P=_{personas:20,presupuesto:1000000,sinGluten:false,permitirQuitar:true,items:[_{producto:choripan,cantidad:30,fijo:false},_{producto:agua,cantidad:5,fijo:false}]},
+ assertion(pedido_valido(P)),condiciones(P,Cs),preparar_busqueda(P,Cs,B),P.items=[L|_],
+ assertion(\+eleccion(B,L,pollo,_,_)).
+test(agrupar_respeta_limite_total) :- materializar(agua,20,A,_),materializar(agua,10,B,_),materializar(agua,11,C,_),
+ agrupar([A,B],[I]),assertion(I.cantidad=:=30),assertion(\+agrupar([A,C],_)).
+test(motores_optimizan_sin_superar_limite,[forall(member(M,[generar,dp,fd]))]) :-
+ pedido_limite_agregado(P),assertion(pedido_valido(P)),once(mejor_con_limite(M,P,A)),
+ assertion(A.costo=:=198000),assertion(A.cambios=:=0),forall(member(I,A.productos),assertion(I.cantidad=<30)).
 :- end_tests(negociacion).

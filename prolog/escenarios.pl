@@ -14,7 +14,7 @@ criterio(P,T) :- modo(P,M),
 :- ensure_loaded(mejoras).
 :- ensure_loaded(cobertura).
 
-evaluar(P,R) :- traza_reset,retractall(cache_personal_fd(_,_)),
+evaluar(P,R) :- traza_iniciar,traza_reset,retractall(cache_personal_fd(_,_)),
  traza_fase('pedido_valido/1','Validar el pedido recibido desde Java',pedido_valido(P)),
  traza_fase('original/3','Calcular costo y porciones del acuerdo original',original(P.items,Items,Costo)),
  traza_fase('problema/4','Buscar problemas del acuerdo original (findall sobre problema/4)',(findall(M,problema(P,Items,Costo,M),Problemas),length(Problemas,NP),
@@ -23,5 +23,7 @@ evaluar(P,R) :- traza_reset,retractall(cache_personal_fd(_,_)),
  traza_fase('negociar/3','Negociar: explorar planes, ordenar y explicar',negociar(P,_,Datos)),length(Datos.alternativas,Cantidad),criterio(P,Criterio),
  catch(call_with_time_limit(3,(traza_fase('siguiente_opcion/3','Buscar qué mejora se obtiene con un poco más de plata',siguiente_opcion(P,Datos,Siguiente)),EstadoMejora=completa)),time_limit_exceeded,(Siguiente=null,EstadoMejora=limite_tiempo,traza_info('siguiente_opcion/3','Se cortó a los 3 segundos (call_with_time_limit/2).'))),
  traza_fase('cobertura_parcial/4','Si no alcanza, calcular la mejor cobertura parcial',cobertura_parcial(P,Datos,Cobertura,EstadoCobertura)),
- traza_resultado(Traza),
- R=Datos.put(_{coberturaParcial:Cobertura,coberturaEstado:EstadoCobertura,siguienteOpcion:Siguiente,mejoraPresupuestoEstado:EstadoMejora,posible:Posible,costo:Costo,productos:Items,problemas:Problemas,cantidadMostrada:Cantidad,criterio:Criterio,traza:Traza}).
+ (Siguiente==null->ExtraTraza=Datos.ampliacion;ExtraTraza=Siguiente),
+ traza_resultado(P,Items,Costo,Problemas,Datos,Cobertura,ExtraTraza,Traza),
+ traza_resultado(TrazaTecnica),
+ R=Datos.put(_{coberturaParcial:Cobertura,coberturaEstado:EstadoCobertura,siguienteOpcion:Siguiente,mejoraPresupuestoEstado:EstadoMejora,posible:Posible,costo:Costo,productos:Items,problemas:Problemas,cantidadMostrada:Cantidad,criterio:Criterio,traza:Traza,trazaTecnica:TrazaTecnica}).

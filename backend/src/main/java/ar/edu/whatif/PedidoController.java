@@ -22,16 +22,16 @@ public class PedidoController {
  public record CatalogoEdicion(List<CatalogoService.Producto> productos,String version) {}
  @PutMapping("/catalogo") public org.springframework.http.ResponseEntity<?> guardar(@RequestBody CatalogoEdicion e){var lista=catalogos.guardar(e.productos(),e.version());return org.springframework.http.ResponseEntity.ok().header("X-Catalogo-Version",catalogos.version(lista)).body(lista);}
  @PostMapping("/pedidos/evaluar") public JsonNode evaluar(@RequestBody Pedido p){
-  if(p.personas()<1||p.personas()>20||p.presupuesto()<1||p.presupuesto()>1000000||p.items()==null||p.items().isEmpty()||p.items().size()>12)
+  if(p.personas()<1||p.personas()>20||p.presupuesto()<1||p.presupuesto()>1000000||p.items()==null||p.items().isEmpty())
    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ingresá 1 a 20 personas, presupuesto entre 1 y 1000000 y al menos un producto.");
   if(p.criterio()!=null&&!Set.of("satisfaccion","cambios","costo").contains(p.criterio()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Criterio de comparación inválido.");
-  if(p.maxCambios()!=null&&(p.maxCambios()<0||p.maxCambios()>40))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"El máximo de cambios debe estar entre 0 y 40.");
+  if(p.maxCambios()!=null&&(p.maxCambios()<0))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"El máximo de cambios no puede ser negativo.");
   var catalogo=catalogos.leer();
   if(p.versionCatalogo()!=null&&!p.versionCatalogo().equals(catalogos.version(catalogo)))throw new ResponseStatusException(HttpStatus.CONFLICT,"Los precios cambiaron. Volvé a cargar la juntada.");
   Set<String> ids=new HashSet<>();Set<String> comidas=new HashSet<>();for(var producto:catalogo){ids.add(producto.id());if(producto.categoria().equals("comida"))comidas.add(producto.id());}
   Set<String> vistos=new HashSet<>();
   for(Item i:p.items())if(i==null||i.producto()==null||!ids.contains(i.producto())||!Double.isFinite(i.cantidad())||i.cantidad()<=0||i.cantidad()>30||!vistos.add(i.producto()))
-   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Productos válidos, sin repetir, con cantidades entre 1 y 30.");
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Productos válidos, sin repetir, con cantidades mayores que cero y hasta 30.");
   for(Item i:p.items()){
    var producto=catalogo.stream().filter(c->c.id().equals(i.producto())).findFirst().orElseThrow();
    double unidades=i.cantidad()/producto.paso();

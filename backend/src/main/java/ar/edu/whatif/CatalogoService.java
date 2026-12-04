@@ -16,7 +16,7 @@ public class CatalogoService {
  public synchronized List<Producto> guardar(List<Producto> lista,String version){
   List<Producto> actual=leer();
   if(version==null||!version.equals(version(actual)))throw new ResponseStatusException(HttpStatus.CONFLICT,"El catálogo cambió. Recargá antes de guardar.");
-  if(lista==null||lista.isEmpty()||lista.size()>40)error("El catálogo admite entre 1 y 40 productos.");
+  if(lista==null||lista.isEmpty())error("El catálogo debe tener productos.");
   Set<String> ids=new HashSet<>();int comidas=0;
   for(Producto p:lista){
    if(p==null||p.id()==null||!p.id().matches("[a-z][a-z0-9_]{0,39}")||!ids.add(p.id())||p.nombre()==null||p.nombre().isBlank()||p.nombre().length()>60||p.unidad()==null||p.unidad().isBlank()||p.unidad().length()>80||p.categoria()==null||!Set.of("comida","bebida","postre","extra").contains(p.categoria())||p.precio()<1||p.precio()>1000000||p.porciones()<0||p.porciones()>30)error("Revisá nombres, categorías, precios y porciones. No repitas identificadores.");
@@ -27,7 +27,7 @@ public class CatalogoService {
    if(p.dieta()==null||!Set.of("con_carne","vegetariano","vegano","sin_clasificar").contains(p.dieta()))error("Indicá si el producto es vegetariano, vegano, con carne o sin clasificar.");
    if(p.categoria().equals("comida"))comidas++;
   }
-  if(comidas<1||comidas>6||lista.stream().noneMatch(p->p.categoria().equals("bebida")))error("Mantené de 1 a 6 comidas y al menos una bebida.");
+  if(comidas<1||lista.stream().noneMatch(p->p.categoria().equals("bebida")))error("Mantené al menos una comida y una bebida.");
   Path temporal=null;
   try{Files.createDirectories(archivo.getParent());temporal=Files.createTempFile(archivo.getParent(),"catalogo-",".tmp");mapper.writerWithDefaultPrettyPrinter().writeValue(temporal.toFile(),lista);try{Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING);}return List.copyOf(lista);}
   catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"No se pudo guardar el catálogo.",e);}finally{if(temporal!=null)try{Files.deleteIfExists(temporal);}catch(java.io.IOException ignored){}}
