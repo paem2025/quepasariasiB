@@ -51,27 +51,38 @@ public class PedidoController {
  }
  private JsonNode ejecutar(String modo,Object pedido){
   if(!busqueda.tryLock())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"El motor está resolviendo otra consulta. Esperá a que termine y volvé a intentar.");
-  Process process=null;Path output=null;Path error=null;
+  Process process=null;Path input=null;Path output=null;Path error=null;
+  String operacion="preparar los archivos de consulta";
   try{
    String executable=System.getenv().getOrDefault("PROLOG_EXECUTABLE","swipl");
    String script=System.getenv().getOrDefault("PROLOG_SCRIPT","../prolog/principal.pl");
+   input=Files.createTempFile("whatif-",".input.json");
+   // Redirigir un archivo evita que una entrada grande bloquee el hilo antes del timeout si el motor no lee stdin.
+   if(pedido!=null)mapper.writeValue(input.toFile(),pedido);
    output=Files.createTempFile("whatif-",".json");error=Files.createTempFile("whatif-",".log");
+   operacion="iniciar SWI-Prolog";
    process=new ProcessBuilder(executable,"-q","-s",Path.of(script).toAbsolutePath().toString(),"--",modo)
-    .redirectOutput(output.toFile()).redirectError(error.toFile()).start();
-   try(var stdin=process.getOutputStream()){if(pedido!=null)stdin.write(mapper.writeValueAsBytes(pedido));}
+    .redirectInput(input.toFile()).redirectOutput(output.toFile()).redirectError(error.toFile()).start();
+   operacion="leer la respuesta del motor";
    if(!process.waitFor(50,TimeUnit.SECONDS))throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"La búsqueda superó el tiempo disponible. Probá con menos productos.");
    if(process.exitValue()!=0){
-    String detalle=Files.readString(error,StandardCharsets.UTF_8);
+    // stderr puede usar la codificación del sistema: un byte inválido no debe ocultar el fallo o timeout original.
+    String detalle=new String(Files.readAllBytes(error),StandardCharsets.UTF_8);
     if(detalle.contains("Time limit"))throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,"La búsqueda superó el tiempo disponible. Probá con menos productos.");
+    System.getLogger(PedidoController.class.getName()).log(System.Logger.Level.ERROR,"El motor lógico terminó con código "+process.exitValue()+": "+detalle.substring(Math.max(0,detalle.length()-4000)));
     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico no pudo evaluar el pedido.");
    }
    JsonNode resultado;
    try{resultado=mapper.readerFor(JsonNode.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(Files.readString(output,StandardCharsets.UTF_8));}
-   catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico devolvió una respuesta inválida.",e);}
-   if(resultado==null||!resultado.isObject()||!resultado.path("alternativas").isArray()||!resultado.path("productos").isArray()||!resultado.path("costo").isNumber()||!resultado.path("posible").isBoolean())
+   catch(com.fasterxml.jackson.core.JsonProcessingException|java.nio.charset.CharacterCodingException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico devolvió una respuesta inválida.",e);}
+   if(!respuestaValida(resultado))
     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"El motor lógico devolvió una respuesta incompleta.");
    return resultado;
-  }catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Revisá SWI-Prolog y PROLOG_EXECUTABLE.",e);}
+  }catch(java.io.IOException e){
+   System.getLogger(PedidoController.class.getName()).log(System.Logger.Level.ERROR,"No se pudo "+operacion+".",e);
+   String mensaje=operacion.equals("iniciar SWI-Prolog")?"Revisá SWI-Prolog y PROLOG_EXECUTABLE.":"No se pudieron preparar o leer los archivos temporales de la consulta. Volvé a intentar.";
+   throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,mensaje,e);
+  }
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Consulta interrumpida.",e);}
   finally{
    try{
@@ -84,9 +95,32 @@ public class PedidoController {
      try{process.getErrorStream().close();}catch(java.io.IOException ignored){}
      try{process.getOutputStream().close();}catch(java.io.IOException ignored){}
     }
-    for(Path p:Arrays.asList(output,error))if(p!=null)eliminarTemporal(p);
+    for(Path p:Arrays.asList(input,output,error))if(p!=null)eliminarTemporal(p);
    }finally{busqueda.unlock();}
   }
+ }
+ private boolean numeroNoNegativo(JsonNode valor){return valor.isNumber()&&Double.isFinite(valor.doubleValue())&&valor.doubleValue()>=0;}
+ private boolean compraValida(JsonNode compra){
+  if(!compra.isObject()||!numeroNoNegativo(compra.path("costo"))||!compra.path("productos").isArray())return false;
+  for(JsonNode producto:compra.path("productos")){
+   if(!producto.isObject()||!producto.path("producto").isTextual()||!producto.path("nombre").isTextual()||!producto.path("unidad").isTextual()
+      ||!producto.path("categoria").isTextual()||!Set.of("comida","bebida","postre","extra").contains(producto.path("categoria").asText())
+      ||!numeroNoNegativo(producto.path("cantidad"))||producto.path("cantidad").doubleValue()<=0||!numeroNoNegativo(producto.path("subtotal")))return false;
+  }
+  if(compra.has("asignaciones")){
+   if(!compra.path("asignaciones").isArray())return false;
+   for(JsonNode asignacion:compra.path("asignaciones"))if(!asignacion.isObject()||!asignacion.path("nombre").isTextual()||!asignacion.path("comida").isTextual())return false;
+  }
+  return true;
+ }
+ private boolean respuestaValida(JsonNode resultado){
+  if(resultado==null||!compraValida(resultado)||!resultado.path("posible").isBoolean()||!resultado.path("alternativas").isArray())return false;
+  for(String lista:List.of("alternativas","pareto"))if(resultado.has(lista)){
+   if(!resultado.path(lista).isArray())return false;
+   for(JsonNode compra:resultado.path(lista))if(!compraValida(compra))return false;
+  }
+  for(String opcion:List.of("ampliacion","siguienteOpcion","coberturaParcial"))if(resultado.hasNonNull(opcion)&&!compraValida(resultado.path(opcion)))return false;
+  return true;
  }
  private void eliminarTemporal(Path archivo){
   // En Windows, los handles del proceso pueden tardar brevemente en liberarse.

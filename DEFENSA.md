@@ -68,8 +68,8 @@ Conviene preparar una explicación corta de estos lugares:
 - `prolog/preferencias.pl`: una regla de compatibilidad alimentaria y preferencias.
 - `prolog/personal_fd.pl`: una restricción que vincule porciones con asignaciones o
   costo con presupuesto; explicar qué relación expresa y sus variables.
-- `prolog/grupal_dp.pl`: cantidades de comida y estados de capacidad, costo y cambios
-  cuando no se cargan gustos individuales.
+- `prolog/grupal_dp.pl`: cantidades de comida, bebida y postre mediante estados de
+  capacidad, costo y cambios cuando no se cargan gustos individuales.
 - `prolog/negociacion.pl`: prioridad, diagnóstico y revisión de condiciones.
 
 Relacionar el código con un invitado y un producto del caso mostrado. Por ejemplo:

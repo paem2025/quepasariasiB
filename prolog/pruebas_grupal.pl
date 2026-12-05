@@ -16,22 +16,22 @@ comprobar_compra(P,A) :- assertion(A.costo=<P.presupuesto),assertion(cubre(P,A.p
 
 test(captura_seis_ajusta_comida_y_cubre,[setup(catalogo_captura(C)),cleanup(cargar_catalogo(C))]) :-
  pedido_captura(6,60000,P),evaluar(P,R),R.alternativas=[A|_],comprobar_compra(P,A),
- assertion(R.costo=:=65301),assertion(A.costo=:=27601),assertion(R.diagnostico.estado==viable),
+ assertion(R.costo=:=65301),assertion(A.costo=:=26001),assertion(R.diagnostico.estado==viable),
  cantidad_producto(asado,A.productos,QA),cantidad_producto(choripan,A.productos,QC),assertion(QA=:=1),assertion(QC=:=0.25),
  porciones(comida,A.productos,S),assertion(S=:=6),assertion(R.coberturaEstado==no_necesaria),
  assertion(R.comparacionCompleta==true),assertion(R.traza.invitados==[]).
 test(captura_uno_ya_no_exige_veinte_porciones,[setup(catalogo_captura(C)),cleanup(cargar_catalogo(C))]) :-
- pedido_captura(1,16000,P),evaluar(P,R),R.alternativas=[A|_],comprobar_compra(P,A),assertion(A.costo=:=15601),
+ pedido_captura(1,16000,P),evaluar(P,R),R.alternativas=[A|_],comprobar_compra(P,A),assertion(A.costo=:=14001),
  porciones(comida,A.productos,S),assertion(S=:=1).
 test(captura_cobertura_parcial_ajusta_cantidades,[setup(catalogo_captura(C)),cleanup(cargar_catalogo(C))]) :-
  pedido_captura(6,20000,P),evaluar(P,R),assertion(R.alternativas==[]),assertion(R.coberturaEstado==completa),
- A=R.coberturaParcial,assertion(A.personasCubiertas=:=2),assertion(A.personasSinCubrir=:=4),assertion(A.maximoComprobado==true),
+ A=R.coberturaParcial,assertion(A.personasCubiertas=:=3),assertion(A.personasSinCubrir=:=3),assertion(A.maximoComprobado==true),
  assertion(A.costo=<20000),assertion(A.sinCubrir==[]),assertion(A.asignaciones==[]),
- Q=P.put(personas,3),condiciones(Q,Cs),assertion(\+factible(Q,Cs)).
+ Q=P.put(personas,4),condiciones(Q,Cs),assertion(\+factible(Q,Cs)).
 test(captura_presupuesto_minimo_y_diagnostico_mismo_espacio,[setup(catalogo_captura(C)),cleanup(cargar_catalogo(C))]) :-
- pedido_captura(6,10000,P),evaluar(P,R),assertion(R.ampliacion.costo=:=27601),assertion(R.ampliacion.presupuestoNecesario=:=27601),
- assertion(R.coberturaEstado==sin_cobertura),Q=P.put(presupuesto,27600),condiciones(Q,Cs),assertion(\+factible(Q,Cs)),
- S=P.put(presupuesto,27601),assertion(factible(S,Cs)),assertion(R.diagnostico.minimoPorInclusion==true).
+ pedido_captura(6,10000,P),evaluar(P,R),assertion(R.ampliacion.costo=:=26001),assertion(R.ampliacion.presupuestoNecesario=:=26001),
+ assertion(R.coberturaEstado==sin_cobertura),Q=P.put(presupuesto,26000),condiciones(Q,Cs),assertion(\+factible(Q,Cs)),
+ S=P.put(presupuesto,26001),assertion(factible(S,Cs)),assertion(R.diagnostico.minimoPorInclusion==true).
 test(captura_max_cambios_cero_conserva_cantidades,[setup(catalogo_captura(C)),cleanup(cargar_catalogo(C))]) :-
  pedido_captura(6,60000,B),P=B.put(maxCambios,0),evaluar(P,R),assertion(R.alternativas==[]),
  assertion(R.ampliacion.costo=:=65301),assertion(R.ampliacion.cambios=:=0).

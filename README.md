@@ -172,9 +172,12 @@ compatible que optimice primeras preferencias. Una comida original sobrante pued
 conservarse aunque nadie la elija, siempre que respete las condiciones globales; no se
 asigna a quienes la rechazan ni se agregan cantidades nuevas de una comida que nadie acepta.
 
-Bebidas y postres se sustituyen por líneas conservando porciones o completando un déficit;
-no se exploran todas las reducciones y mezclas arbitrarias de esas categorías. No se
-agrega alcohol en una línea sin alcohol.
+Bebidas y postres también se combinan por producto: se puede reducir una cantidad
+no fijada o quitar productos redundantes, manteniendo la cobertura exigida. Se usan
+los mismos pasos de compra y cantidades mínimas por cobertura que en las comidas.
+Los candidatos son los productos originales y los reemplazos admitidos desde una
+línea no fijada de esa categoría. Por eso no aparece una categoría que no estaba
+seleccionada ni una bebida con alcohol nueva si ninguna línea flexible la permite.
 Si no se permite quitar opcionales, se exige postre suficiente cuando se había seleccionado
 y se conservan extras. Un bloqueo fija la cantidad original exacta.
 
@@ -186,6 +189,12 @@ La consulta lógica completa tiene 45 segundos de límite; la API espera hasta 5
 al proceso. La API admite una consulta del motor a la vez; una segunda recibe HTTP 429 con un mensaje para reintentar, sin quedar en una cola indefinida. Si la búsqueda principal excede su tiempo, devuelve HTTP 504 sin afirmar
 inexistencia ni optimalidad de una búsqueda incompleta. Veinte asistentes es un límite
 de entrada, no una garantía de resolución para cualquier combinación.
+
+En grupos grandes o con muchas opciones, las tres recomendaciones principales se
+optimizan antes de explorar acuerdos adicionales para comparar. Esa exploración
+opcional tiene un límite de tres segundos y se informa como parcial; que se corte
+no convierte un cálculo principal correcto en un fallo ni afirma que la frontera
+comparativa esté completa.
 
 ## Qué muestran las dos trazas
 
@@ -212,10 +221,10 @@ proceden de Prolog; React organiza la presentación y el recorrido opcional.
 - `frontend/src/CerebroProlog.jsx` y `frontend/src/Traza.jsx`: explicación breve y registro técnico.
 - `backend/`: Spring Boot valida y envía JSON a un proceso SWI-Prolog, sin shell.
 - `prolog/catalogo.pl`: referencia para pruebas; la API suministra el catálogo JSON.
-- `prolog/reglas.pl`: cantidades, cobertura y generación por líneas.
+- `prolog/reglas.pl`: cantidades por producto, cobertura y opciones de extras.
 - `prolog/preferencias.pl` y `prolog/personal_fd.pl`: compatibilidad, reparto y CLP(FD).
-- `prolog/grupal_dp.pl`: compras de comida sin perfiles mediante estados de capacidad,
-  costo y cambios, combinados con las demás categorías.
+- `prolog/grupal_dp.pl`: compras sin perfiles mediante estados de capacidad, costo
+  y cambios para comida, bebida y postre, combinados con los extras.
 - `prolog/negociacion.pl`: ranking, conflictos, reparaciones y comparación.
 - `prolog/mejoras.pl` y `prolog/cobertura.pl`: más presupuesto y cobertura parcial.
 - `prolog/traza.pl`: eventos observados y selección explicativa de compras.
@@ -226,7 +235,7 @@ proceden de Prolog; React organiza la presentación y el recorrido opcional.
 Desde la raíz, cargar explícitamente las suites de Prolog:
 
 ```powershell
-& 'C:\Program Files\swipl\bin\swipl.exe' -q -g "load_files(['prolog/pruebas.pl','prolog/pruebas_20.pl','prolog/pruebas_negociacion.pl','prolog/pruebas_cobertura.pl','prolog/pruebas_traza.pl','prolog/pruebas_grupal.pl']),run_tests,halt"
+& 'C:\Program Files\swipl\bin\swipl.exe' -q -g "load_files(['prolog/pruebas.pl','prolog/pruebas_20.pl','prolog/pruebas_negociacion.pl','prolog/pruebas_cobertura.pl','prolog/pruebas_traza.pl','prolog/pruebas_grupal.pl','prolog/pruebas_mejoras.pl','prolog/pruebas_cantidades.pl']),run_tests,halt"
 ```
 
 Incluyen comparaciones con enumeración exhaustiva en casos pequeños, conflictos,
@@ -234,13 +243,15 @@ reparaciones, preferencias, cobertura y trazas. Algunas pruebas son parametrizad
 el total de declaraciones no equivale al total de casos ejecutados. Los informes
 históricos de `documentacion/` no sustituyen una prueba de la versión actual.
 
-Desde `backend/`, ejecutar `mvn package`, `node tests/api.test.cjs` y `node tests/proceso.test.cjs`. Esta última comprueba concurrencia, respuestas inválidas, limpieza y recuperación después de un timeout real de 50 segundos. La prueba de API
+Desde `backend/`, ejecutar `mvn package`, `node tests/api.test.cjs` y `node tests/proceso.test.cjs`. Esta última comprueba concurrencia, respuestas inválidas, limpieza y recuperación después de un timeout real de 50 segundos, incluso cuando el motor no lee una entrada grande. La prueba de API
 usa un servidor y un catálogo temporales; permite indicar `JAVA_HOME` y
 `PROLOG_EXECUTABLE`. Desde `frontend/`:
 
 ```powershell
 npm run build
 node tests/ui-regresiones.test.cjs
+node tests/catalogo-cantidad.test.cjs
+node tests/fronteras-ui.test.cjs
 node tests/detalle-acuerdo.test.cjs
 node tests/variedad.test.cjs
 node tests/variedad-api.test.cjs
@@ -255,7 +266,9 @@ más de cuarenta productos y más de doce líneas. La prueba de variedad por API
 su propio backend y catálogo temporal. Requiere el JAR compilado y las rutas de Java
 y SWI-Prolog indicadas en ese script. No reemplaza los productos del usuario.
 
-`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:group` contrasta las compras sin perfiles con una enumeración independiente: tres recomendaciones, presupuesto mínimo, cobertura parcial, equivalencia con perfiles que aceptan todo y un catálogo amplio para veinte personas. Incluye una regresión de la compra sobredimensionada que antes impedía encontrar opciones al reducir asistentes. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta las suites de interfaz, claridad de resultados, negociación y veinte invitados, además del oráculo grupal, sin cambiar los productos del usuario. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
+`test:optimizer` compara las tres prioridades y el presupuesto mínimo con una enumeración independiente de compras y repartos en casos pequeños. `test:group` contrasta las compras sin perfiles con una enumeración independiente: tres recomendaciones, presupuesto mínimo, cobertura parcial, equivalencia con perfiles que aceptan todo y un catálogo amplio para veinte personas. Incluye regresiones de compras sobredimensionadas y reducción o mezcla de bebidas y postres. `test:integration` crea su propio servidor con una copia del JAR y un catálogo de referencia temporal; ejecuta las suites de interfaz, claridad de resultados, negociación y veinte invitados, además del oráculo grupal, sin cambiar los productos del usuario. También comprueba identificadores de productos que coinciden con campos del perfil, conservación de invitados y recuperación ante respuestas inválidas. Requiere el JAR compilado y admite `JAVA_EXECUTABLE`, `JAVA_HOME` y `PROLOG_EXECUTABLE`. El informe de veinte personas se guarda en la carpeta temporal del sistema o en `WHATIF_REPORT`.
+
+Para repetir solo una suite con el mismo aislamiento: `npm run test:integration -- negociacion.test.cjs`.
 
 Con backend y frontend activos, las pruebas de flujo usan un DOM simulado contra la API
 real; requieren los productos de referencia que usan sus casos:

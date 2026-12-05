@@ -18,7 +18,9 @@ variable_comida_fd(P,Id,U) :- original_comida(P,Id,Original,_),cuartos(Original,
 linea_fd(P,L,linea(Var,Opciones)) :- findall(Id-U,(eleccion(P,L,Id,Q,_),cuartos(Q,U),(Id==ninguno;apto(P.sinGluten,Id))),Raw),sort(Raw,Opciones),length(Opciones,N),N>0,Var in 1..N.
 aporte_fd(Id,linea(V,Opciones),A) :- findall(Q,(member(K-U,Opciones),(K==Id->Q=U;Q=0)),Valores),element(V,Valores,A).
 variable_producto_fd(P,Lineas,Id,U) :- producto(Id,_,Cat,_,_,_,_),max_cantidad_producto(Max),cuartos(Max,MaxU),U in 0..MaxU,
- (Cat==comida,usa_gustos(P)->variable_comida_fd(P,Id,U);maplist(aporte_fd(Id),Lineas,Partes),sum(Partes,#=,U)),
+ (Cat==comida,usa_gustos(P)->variable_comida_fd(P,Id,U)
+ ;(Cat==comida;categoria_cantidad_flexible(Cat))->cantidades_producto(P,Id,Opciones),list_to_fdset(Opciones,Set),U in_set Set
+ ;maplist(aporte_fd(Id),Lineas,Partes),sum(Partes,#=,U)),
  (apto(P.sinGluten,Id)->true;U#=0),
  (bloqueada_busqueda(P,Id)->original_cuartos(P,Id,OU),U#=OU;true).
 capacidad_fd(Id,U,C) :- producto(Id,_,_,_,S,_,_),C #= (U*S)//4.
@@ -31,7 +33,7 @@ firma_invitado(G,Firma) :- findall(Id-V,(producto(Id,_,comida,_,_,_,_),dieta_com
 excluir_compra_fd(Us,Anterior) :- maplist(distinto_fd,Us,Anterior,Bs),sum(Bs,#>=,1).
 distinto_fd(A,B,D) :- D in 0..1,D #<==> (A #\= B).
 modelo_personal_fd(P,Cs,Excluidas,MaxCambios,MinSatis,modelo(Ids,Us,Vars,Satis,Cambios,Costo,Decision)) :-
- preparar_busqueda(P,Cs,B),findall(Id,producto(Id,_,_,_,_,_,_),Ids),(usa_gustos(P)->include(no_comida,B.items,NoComida);NoComida=B.items),maplist(linea_fd(B),NoComida,Lineas),
+ preparar_busqueda(P,Cs,B),findall(Id,producto(Id,_,_,_,_,_,_),Ids),include(linea_extra,B.items,Extras),maplist(linea_fd(B),Extras,Lineas),
  maplist(variable_producto_fd(B,Lineas),Ids,Us),maplist(capacidad_fd,Ids,Us,Caps),maplist(coste_fd,Ids,Us,Precios),sum(Precios,#=,Costo),
  limite_dinero(P,Cs,Limite),Centavos is floor(Limite*100+0.0001),Costo #=< Centavos,
  forall_categoria_fd([comida,bebida],P,Ids,Caps),cotas_categorias_fd(B,Ids,Precios),
@@ -99,6 +101,7 @@ tres_personales_fd(N,P,Cs,Modo,Excluidas,Planes) :-
 % queda descartado sin enumerar todas las compras ni todos los repartos.
 frontera_satis_fd(P,Cs,Max,Min,Planes) :-
  (Min=<P.personas,resolver_personal(P,Cs,costo,[],Max,Min,A)->Planes=[A|R],Siguiente is A.preferenciasCumplidas+1,frontera_satis_fd(P,Cs,Max,Siguiente,R);Planes=[]).
+comparacion_muestral_fd(P) :- usa_gustos(P),P.personas>=10,!.
 comparacion_muestral_fd(_) :- findall(Id,comida_id(_,Id),Foods),length(Foods,N),N>6,!.
 comparacion_muestral_fd(P) :- length(P.items,N),N>=6,!.
 comparacion_muestral_fd(P) :- usa_gustos(P),maplist(firma_invitado,P.invitados,Fs),sort(Fs,Unicas),length(Unicas,N),N>=7.
@@ -106,10 +109,9 @@ recolectar_personal_fd(P,Cs,Planes) :- comparacion_muestral_fd(P),!,modo(P,Modo)
  (Top=[]->Planes=[];representantes_fd(P,Cs,Puntos),append(Top,Puntos,Raw),unir_compras_fd(Raw,Planes)).
 % Las tres recomendaciones ya están optimizadas exactamente. La exploración
 % adicional de extremos no puede bloquear la entrega de esas recomendaciones.
-representantes_fd(P,Cs,Puntos) :- findall(Id,comida_id(_,Id),Foods),length(Foods,N),N>6,!,
+representantes_fd(P,Cs,Puntos) :-
  catch(call_with_time_limit(3,representantes_completos_fd(P,Cs,Puntos)),time_limit_exceeded,
   (nb_setval(wif_comparacion_tiempo,true),Puntos=[])).
-representantes_fd(P,Cs,Puntos) :- representantes_completos_fd(P,Cs,Puntos).
 representantes_completos_fd(P,Cs,Puntos) :-
  findall(A,(member(M,[costo,cambios,satisfaccion]),resolver_personal(P,Cs,M,[],sin_limite,0,A)),Extremos),
  findall(S,(between(0,4,K),S is round(P.personas*K/4)),Ss),sort(Ss,Cuotas),

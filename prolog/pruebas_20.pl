@@ -1,10 +1,10 @@
-﻿:- encoding(utf8).
+:- encoding(utf8).
 :- ensure_loaded(escenarios).
 :- begin_tests(escala_20).
 perfil_base(N,G) :- G=_{nombre:N,dieta:sin_restriccion,gustos:_{asado:prefiere,pollo:acepta,choripan:rechaza,provoleta:rechaza,hamburguesa_vegetal:rechaza}}.
 pedido(N,B,P) :- length(Gs,N),maplist(perfil_base(invitado),Gs),P=_{personas:N,presupuesto:B,sinGluten:false,permitirQuitar:true,items:[_{producto:asado,cantidad:10,fijo:false},_{producto:agua,cantidad:5,fijo:false}],invitados:Gs}.
 oraculo(P,Cs,A) :- preparar_busqueda(P,Cs,B),limite_dinero(P,Cs,L),
- (usa_gustos(P)->construir_personal(B,L,Raw,Costo,_,_,Asig,Satis);construir_grupal_oraculo(B,L,Raw,Costo),Asig=[],Satis=0),
+ (usa_gustos(P)->construir_personal_oraculo(B,L,Raw,Costo,Asig,Satis);construir_grupal_oraculo(B,L,Raw,Costo),Asig=[],Satis=0),
  agrupar(Raw,Items),cubre(B,Items),maplist(respeta_fijo(P,Items),Cs),respeta_opcionales(P,Items,Cs),cambios_del_plan(P,Items,C,T),
  (memberchk(max_cambios,Cs)->limite_cambios(P,M),C=<M;true),A=plan{costo:Costo,cambios:C,preferenciasCumplidas:Satis,productos:Items,asignaciones:Asig,explicaciones:T}.
 % Enumeracion del mismo dominio sin la poda dinamica, para contrastar top 3 y Pareto.
@@ -13,8 +13,13 @@ comidas_grupal_oraculo([Id|Ids],P,Items,Costo) :- cantidad_comida_grupal_dp(P,Id
  (Q=:=0->Parcial=[],C=0;apto(P.sinGluten,Id),materializar(Id,Q,I,C),Parcial=[I]),
  comidas_grupal_oraculo(Ids,P,Resto,CR),append(Parcial,Resto,Items),Costo is C+CR.
 construir_grupal_oraculo(P,L,Items,Costo) :- findall(Id,producto(Id,_,comida,_,_,_,_),Ids),
- comidas_grupal_oraculo(Ids,P,Comidas,CC),CC=<L,Resto is L-CC,include(no_comida,P.items,Lineas),
- construir(Lineas,P,Resto,Otros,CO,_,_),append(Comidas,Otros,Items),Costo is CC+CO.
+ comidas_grupal_oraculo(Ids,P,Comidas,CC),CC=<L,Resto is L-CC,otros_oraculo(P,Resto,Otros,CO),append(Comidas,Otros,Items),Costo is CC+CO.
+construir_personal_oraculo(P,L,Items,Costo,Asig,Satis) :-
+ findall(Id,producto(Id,_,comida,_,_,_,_),Ids),comidas(Ids,P,L,Comidas,CC,_,_),asignar_gustos(P,Comidas,Asig,Satis),
+ Resto is L-CC,otros_oraculo(P,Resto,Otros,CO),append(Comidas,Otros,Items),Costo is CC+CO.
+otros_oraculo(P,L,Items,Costo) :- findall(Id,(producto(Id,_,Cat,_,_,_,_),categoria_cantidad_flexible(Cat)),Ids),
+ comidas_grupal_oraculo(Ids,P,Consumo,CC),CC=<L,Resto is L-CC,include(linea_extra,P.items,Extras),
+ construir(Extras,P,Resto,Otros,CO,_,_),append(Consumo,Otros,Items),Costo is CC+CO.
 metrica(A,m(A.costo,A.cambios,A.preferenciasCumplidas)).
 metricas(As,Ms) :- maplist(metrica,As,Raw),sort(Raw,Ms).
 orden_metrica(satisfaccion,A,k(N,A.cambios,A.costo)) :- N is -A.preferenciasCumplidas.
@@ -44,4 +49,16 @@ test(dp_recomendaciones_empatadas_equivalen_enumeracion,[setup(crear_comidas_emp
  _{producto:carbon,cantidad:1,fijo:true},_{producto:hielo,cantidad:1,fijo:true},
  _{producto:pan,cantidad:1,fijo:true},_{producto:ensalada,cantidad:1,fijo:true}]},
  comprobar_oraculo(P).
+perfil_postre(asado,_{nombre:invitado,dieta:sin_restriccion,gustos:_{asado:prefiere,pollo:acepta,choripan:acepta,provoleta:acepta,hamburguesa_vegetal:acepta}}).
+perfil_postre(pollo,_{nombre:invitado,dieta:sin_restriccion,gustos:_{asado:acepta,pollo:prefiere,choripan:acepta,provoleta:acepta,hamburguesa_vegetal:acepta}}).
+perfil_postre(provoleta,_{nombre:invitado,dieta:vegetariano,gustos:_{asado:rechaza,pollo:rechaza,choripan:rechaza,provoleta:prefiere,hamburguesa_vegetal:acepta}}).
+perfil_postre(hamburguesa_vegetal,_{nombre:invitado,dieta:vegano,gustos:_{asado:rechaza,pollo:rechaza,choripan:rechaza,provoleta:rechaza,hamburguesa_vegetal:prefiere}}).
+test(veinte_postre_comparacion_acotada_sin_perder_top_tres) :-
+ findall(G,(member(F,[asado,pollo,provoleta,hamburguesa_vegetal]),between(1,5,_),perfil_postre(F,G)),Gs),
+ P=_{personas:20,presupuesto:200000,sinGluten:false,permitirQuitar:false,criterio:satisfaccion,invitados:Gs,
+ items:[_{producto:asado,cantidad:10,fijo:false},_{producto:agua,cantidad:5,fijo:false},_{producto:helado,cantidad:5,fijo:false}]},
+ call_with_time_limit(15,evaluar(P,R)),
+ assertion(R.busquedaCompleta==true),assertion(R.comparacionCompleta==false),assertion(R.totalPareto==null),
+ findall(C,(member(A,R.alternativas),C=A.costo),Costos),assertion(Costos==[129000,132000,134000]),
+ forall(member(A,R.alternativas),(assertion(A.preferenciasCumplidas=:=20),assertion(A.cambios=:=4),assertion(cubre(P,A.productos)),assertion(A.costo=<200000),length(A.asignaciones,20))).
 :- end_tests(escala_20).

@@ -17,7 +17,10 @@ preparar_busqueda(P,Cs,B) :-
  (memberchk(conservar_opcionales,Cs)->Q=false;Q=true),
  B=P.put(_{items:Items,fijosBusqueda:Fijos,permitirQuitar:Q}).
 bloqueada_busqueda(P,Id) :- get_dict(fijosBusqueda,P,Fijos),memberchk(Id,Fijos).
-limite_dinero(P,Cs,L) :- (memberchk(presupuesto,Cs)->L=P.presupuesto;L=1000000000).
+% Al liberar el presupuesto, la cota real del catalogo evita rechazar compras
+% costosas validas por un tope arbitrario. Cada producto admite hasta 30 unidades.
+limite_dinero(P,Cs,L) :- (memberchk(presupuesto,Cs)->L=P.presupuesto
+ ;max_cantidad_producto(Max),findall(C,(producto(_,_,_,Precio,_,_,_),C is Max*Precio),Costos),sum_list(Costos,L)).
 cantidad_producto(Id,Items,Q) :- (member(I,Items),I.producto==Id->Q=I.cantidad;Q=0).
 respeta_fijo(P,Items,fijo(Id)) :- member(L,P.items),L.producto==Id,cantidad_producto(Id,Items,Q),Q=:=L.cantidad.
 respeta_fijo(_,_,C) :- C\=fijo(_).

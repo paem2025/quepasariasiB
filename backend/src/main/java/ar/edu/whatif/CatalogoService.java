@@ -11,11 +11,25 @@ public class CatalogoService {
  private final ObjectMapper mapper;
  private final Path archivo=Path.of(System.getenv().getOrDefault("CATALOGO_PATH","../datos/catalogo.json")).toAbsolutePath();
  public CatalogoService(ObjectMapper mapper){this.mapper=mapper;}
- public synchronized List<Producto> leer(){try{return List.of(mapper.readValue(Files.readAllBytes(archivo),Producto[].class));}catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"No se pudo leer datos/catalogo.json.",e);}}
+ public synchronized List<Producto> leer(){
+  try{
+   Producto[] leidos=mapper.readValue(Files.readAllBytes(archivo),Producto[].class);
+   List<Producto> productos=leidos==null?null:Arrays.asList(leidos);
+   validar(productos);
+   return List.copyOf(productos);
+  }catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"No se pudo leer datos/catalogo.json.",e);}
+  catch(ResponseStatusException e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"El catálogo guardado tiene datos inválidos. Revisá datos/catalogo.json.",e);}
+ }
  public String version(List<Producto> productos){try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(productos)));}catch(Exception e){throw new IllegalStateException(e);}}
  public synchronized List<Producto> guardar(List<Producto> lista,String version){
   List<Producto> actual=leer();
   if(version==null||!version.equals(version(actual)))throw new ResponseStatusException(HttpStatus.CONFLICT,"El catálogo cambió. Recargá antes de guardar.");
+  validar(lista);
+  Path temporal=null;
+  try{Files.createDirectories(archivo.getParent());temporal=Files.createTempFile(archivo.getParent(),"catalogo-",".tmp");mapper.writerWithDefaultPrettyPrinter().writeValue(temporal.toFile(),lista);try{Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING);}return List.copyOf(lista);}
+  catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"No se pudo guardar el catálogo.",e);}finally{if(temporal!=null)try{Files.deleteIfExists(temporal);}catch(java.io.IOException ignored){}}
+ }
+ private void validar(List<Producto> lista){
   if(lista==null||lista.isEmpty())error("El catálogo debe tener productos.");
   Set<String> ids=new HashSet<>();int comidas=0;
   for(Producto p:lista){
@@ -28,9 +42,6 @@ public class CatalogoService {
    if(p.categoria().equals("comida"))comidas++;
   }
   if(comidas<1||lista.stream().noneMatch(p->p.categoria().equals("bebida")))error("Mantené al menos una comida y una bebida.");
-  Path temporal=null;
-  try{Files.createDirectories(archivo.getParent());temporal=Files.createTempFile(archivo.getParent(),"catalogo-",".tmp");mapper.writerWithDefaultPrettyPrinter().writeValue(temporal.toFile(),lista);try{Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temporal,archivo,StandardCopyOption.REPLACE_EXISTING);}return List.copyOf(lista);}
-  catch(java.io.IOException e){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"No se pudo guardar el catálogo.",e);}finally{if(temporal!=null)try{Files.deleteIfExists(temporal);}catch(java.io.IOException ignored){}}
  }
  private void error(String mensaje){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,mensaje);}
 }

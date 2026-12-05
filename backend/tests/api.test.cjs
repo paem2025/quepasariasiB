@@ -30,6 +30,11 @@ async function main(){
    if(status>=400)assert.ok(typeof d.message==='string'&&d.message.length>10,'Falta explicación del error');
    checks++;return {data:d,response:r};
   }
+  // El contrato JSON no debe aceptar dos valores contradictorios para un campo ni cuerpos concatenados.
+  for(const body of [JSON.stringify(p)+' {}', JSON.stringify(p).replace('"presupuesto":2000','"presupuesto":1,"presupuesto":2000')]){
+   const r=await fetch(base+'/api/pedidos/evaluar',{method:'POST',headers:{'Content-Type':'application/json'},body});
+   const d=await r.json();assert.equal(r.status,400,'JSON ambiguo aceptado: '+JSON.stringify(d));assert.equal(typeof d.message,'string');checks++;
+  }
   const ok=await request('/api/pedidos/evaluar',p,200);assert.equal(ok.data.alternativas[0].costo,750);
   await request('/api/pedidos/evaluar',{personas:1,presupuesto:2000,items:p.items.map(({producto,cantidad})=>({producto,cantidad}))},200);
   assert.ok(ok.data.traza?.pasos?.length);assert.ok(ok.data.trazaTecnica?.eventos?.length);
@@ -63,6 +68,17 @@ async function main(){
   assert.deepEqual(JSON.parse(fs.readFileSync(archivo,'utf8')),ganadora);
   assert.deepEqual(fs.readdirSync(dir).filter(n=>n.endsWith('.tmp')),[],'Quedó una escritura temporal del catálogo');
   checks+=2;
+  // Los archivos de catálogo externos o antiguos también deben validarse al leer.
+  const guardado=fs.readFileSync(archivo);
+  const corruptos=['null','[null]',JSON.stringify([{...catalogo[0],paso:0},catalogo[1]]),JSON.stringify([{...catalogo[0],precio:-1},catalogo[1]]),JSON.stringify([catalogo[0],catalogo[0],catalogo[1]]),JSON.stringify([catalogo[0]]),JSON.stringify(catalogo)+' []'];
+  for(const corrupto of corruptos){
+   fs.writeFileSync(archivo,corrupto);
+   for(const route of ['/api/catalogo','/api/pedidos/evaluar']){
+    const r=await fetch(base+route,route.includes('evaluar')?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,versionCatalogo:undefined})}:{});
+    const d=await r.json();assert.equal(r.status,503,'Catálogo inválido no rechazado: '+corrupto+' '+JSON.stringify(d));assert.match(d.message,/catálogo|catalogo/);checks++;
+   }
+  }
+  fs.writeFileSync(archivo,guardado);assert.equal((await fetch(base+'/api/catalogo')).status,200);checks++;
   console.log('OK: '+checks+' verificaciones HTTP, enteros sin truncar, cantidades fraccionarias, perfiles, traza y control de versión.');
  } finally {
   if(java.exitCode===null)java.kill();

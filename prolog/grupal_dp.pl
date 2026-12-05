@@ -5,12 +5,7 @@
 % Sin preferencias individuales, cualquier comida apta puede cubrir al grupo.
 % Cada producto conserva su cantidad original como opcion y puede reducirse,
 % quitarse o agregarse en los pasos de venta del catalogo. Los fijos no cambian.
-cantidad_comida_grupal_dp(P,Id,Q) :- original_comida(P,Id,Original,_),
- (bloqueada_busqueda(P,Id)->Q=Original
- ;\+apto(P.sinGluten,Id)->Q=0
- ;producto(Id,_,comida,_,S,_,_),paso(Id,Paso),cuartos(Original,OU),max_cantidad_producto(Max),
-  findall(U,(between(0,P.personas,K),Cantidad is ceiling(K/(S*Paso)-0.000001)*Paso,Cantidad=<Max,cuartos(Cantidad,U)),Base),
-  sort([OU|Base],Opciones),member(U,Opciones),Q is U/4).
+cantidad_comida_grupal_dp(P,Id,Q) :- cantidades_producto(P,Id,Opciones),member(U,Opciones),Q is U/4.
 opcion_comida_grupal_dp(P,Id,comida(Cap,C,Cambios,Items)) :-
  cantidad_comida_grupal_dp(P,Id,Q),original_comida(P,Id,Original,_),
  (Q=:=0->Cap=0,C=0,Items=[];apto(P.sinGluten,Id),materializar(Id,Q,I,C),Cap is min(P.personas,I.porciones),Items=[I]),
@@ -33,13 +28,14 @@ compras_comida_grupal_dp([Id|Ids],P,L,Max,Prev,Estados) :-
  findall(E,(member(A,Prev),member(B,Opciones),combinar_comida_grupal_dp(P.personas,L,Max,A,B,E)),Raw),
  compactar_comidas_dp(Raw,Next),length(Raw,NR),length(Next,NN),
  forall(between(1,NR,_),traza_contar(estados_dp)),producto(Id,Nombre,_,_,_,_,_),
- format(string(T),'Comida ~w: ~d combinaciones parciales; se conservan ~d estados de porciones, costo y cambios.',[Nombre,NR,NN]),traza_info('compras_comida_grupal_dp/6',T),
+ format(string(T),'Producto ~w: ~d combinaciones parciales; se conservan ~d estados de porciones, costo y cambios.',[Nombre,NR,NN]),traza_info('compras_comida_grupal_dp/6',T),
  compras_comida_grupal_dp(Ids,P,L,Max,Next,Estados).
-estados_comida_grupal_dp(P,B,Cs,L,Estados) :-
- findall(Id,producto(Id,_,comida,_,_,_,_),RawIds),sort(RawIds,Ids),
+estados_comida_grupal_dp(P,B,Cs,L,Estados) :- estados_consumibles_grupal_dp(P,B,Cs,L,comida,Estados).
+estados_consumibles_grupal_dp(P,B,Cs,L,Cat,Estados) :-
+ findall(Id,producto(Id,_,Cat,_,_,_,_),RawIds),sort(RawIds,Ids),
  (memberchk(max_cambios,Cs)->limite_cambios(P,Max);total_productos(Max)),
  compras_comida_grupal_dp(Ids,B,L,Max,[comida(0,0,0,[])],Raw),
- findall(estado(C,K,Items),(member(comida(S,C,K,Items),Raw),S>=P.personas),Estados).
+ findall(estado(C,K,Items),(member(comida(S,C,K,Items),Raw),(requerida(Cat,B)->S>=P.personas;true)),Estados).
 linea_categoria_dp(C,L) :- producto(L.producto,_,C,_,_,_,_).
 fijo_categoria_dp(C,fijo(Id)) :- producto(Id,_,C,_,_,_,_).
 estado_categoria_dp(P,B,Cs,L,Cat,E) :- include(linea_categoria_dp(Cat),B.items,Lineas),construir(Lineas,B,L,Raw,Costo,_,_),agrupar(Raw,Items),
@@ -54,6 +50,7 @@ conservar_estado_dp(Estados,A) :- \+ tres_mejores_dp(Estados,A).
 insertar_estado_dp(A,Estados,Estados) :- (memberchk(A,Estados);tres_mejores_dp(Estados,A)),!.
 insertar_estado_dp(A,Estados,Nuevos) :- Raw=[A|Estados],include(conservar_estado_dp(Raw),Raw,Nuevos).
 estados_categoria_dp(P,B,Cs,L,comida,Estados) :- !,estados_comida_grupal_dp(P,B,Cs,L,Estados).
+estados_categoria_dp(P,B,Cs,L,Cat,Estados) :- categoria_cantidad_flexible(Cat),!,estados_consumibles_grupal_dp(P,B,Cs,L,Cat,Estados).
 estados_categoria_dp(P,B,Cs,L,Cat,Estados) :- findall(E,distinct(Items,(estado_categoria_dp(P,B,Cs,L,Cat,E),E=estado(_,_,Items))),Raw),foldl(insertar_estado_dp,Raw,[],Estados),
  length(Raw,NR),length(Estados,NE),forall(between(1,NR,_),traza_contar(estados_dp)),format(string(T),'Categoría ~w: ~d compras posibles; quedan ~d tras descartar las dominadas.',[Cat,NR,NE]),traza_info('estados_categoria_dp/6',T).
 combinar_estado_dp(L,Max,estado(C1,N1,I1),estado(C2,N2,I2),estado(C,N,Items)) :- C is C1+C2,C=<L,N is N1+N2,N=<Max,append(I1,I2,Items).

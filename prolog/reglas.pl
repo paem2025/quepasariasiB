@@ -42,3 +42,19 @@ construir([L|Ls],P,Disponible,Items,Costo,Cambios,Textos) :-
 % Reemplazos pueden converger en un mismo producto: unificar la lista de compras.
 agrupar(Items,Lista) :- findall(Id,(member(I,Items),Id=I.producto),Ids),sort(Ids,Unicos),findall(Item,(member(Id,Unicos),findall(Q,(member(I,Items),I.producto==Id,Q=I.cantidad),Qs),sum_list(Qs,Total),materializar(Id,Total,Item,_)),Lista),maplist(cantidad_compra_valida,Lista).
 cantidad_compra_valida(I) :- max_cantidad_producto(Max),I.cantidad=<Max.
+% Bebidas y postres comparten cantidades por producto, no por linea original.
+% Una compra flexible puede reducirse o mezclarse mientras cubra la categoria.
+% Solo se ofrecen productos alcanzables desde una linea original flexible;
+% esto conserva la regla de no introducir alcohol y los productos bloqueados.
+categoria_cantidad_flexible(bebida).
+categoria_cantidad_flexible(postre).
+producto_cantidad_disponible(_,Id) :- producto(Id,_,comida,_,_,_,_),!.
+producto_cantidad_disponible(P,Id) :- member(L,P.items),
+ (L.producto==Id;\+bloqueada_busqueda(P,L.producto),reemplazo(L.producto,Id)),!.
+cantidades_producto(P,Id,Opciones) :- original_comida(P,Id,Original,_),cuartos(Original,OU),
+ (bloqueada_busqueda(P,Id)->Opciones=[OU]
+ ;\+apto(P.sinGluten,Id)->Opciones=[0]
+ ;\+producto_cantidad_disponible(P,Id)->Opciones=[0]
+ ;producto(Id,_,_,_,S,_,_),paso(Id,Paso),max_cantidad_producto(Max),
+  findall(U,(between(0,P.personas,K),Q is ceiling(K/(S*Paso)-0.000001)*Paso,Q=<Max,cuartos(Q,U)),Base),sort([OU|Base],Opciones)).
+linea_extra(L) :- producto(L.producto,_,extra,_,_,_,_).

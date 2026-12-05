@@ -49,7 +49,7 @@ test(agrupar_respeta_limite_total) :- materializar(agua,20,A,_),materializar(agu
  agrupar([A,B],[I]),assertion(I.cantidad=:=30),assertion(\+agrupar([A,C],_)).
 test(motores_optimizan_sin_superar_limite,[forall(member(M,[grupal_publico,dp,fd]))]) :-
  pedido_limite_agregado(P),assertion(pedido_valido(P)),once(mejor_con_limite(M,P,A)),
- assertion(A.costo=:=198000),assertion(A.cambios=:=0),forall(member(I,A.productos),assertion(I.cantidad=<30)).
+ assertion(A.costo=:=68000),assertion(A.cambios=:=2),forall(member(I,A.productos),assertion(I.cantidad=<30)).
 pedido_con_comida_sobrante(P) :- P=_{personas:1,presupuesto:20000,sinGluten:false,permitirQuitar:true,criterio:cambios,
  items:[_{producto:pollo,cantidad:0.5,fijo:false},_{producto:hamburguesa_vegetal,cantidad:1,fijo:false},_{producto:agua,cantidad:1,fijo:false}],
  invitados:[_{nombre:paul,gustos:_{pollo:prefiere}}]}.
